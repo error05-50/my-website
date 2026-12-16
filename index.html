@@ -78,19 +78,21 @@
 'use strict';
 
 /* ------------------------------------------------------------------ config */
-const ARENA = 4000;
+const ARENA = 6000;
 const GRID = 25;
 const STEP = 1 / 60;
-const BOT_COUNT = 7;
+const BOT_COUNT = 10;
 const BULLET_LIFE = 2.0;
 // Shapes you can shoot. hp is measured against a base bullet (7 damage):
-// square = 2 hits, triangle = 7 hits, pentagon = 15 hits. xp is what each is worth.
+// square = 2 hits, triangle = 7, pentagon = 15, hexagon = 29. xp is what each is worth.
+// home = how likely it is to spawn near the centre of the map, and within what radius.
 const SHAPES = {
-  sq:   { r: 20, hp: 10,  xp: 1,  dps: 12, cost: 2, color: '#fff3a0', target: 150 },
-  tri:  { r: 23, hp: 49,  xp: 3,  dps: 16, cost: 3, color: '#ff6b6b', target: 32 },
-  pent: { r: 37, hp: 100, xp: 12, dps: 26, cost: 5, color: '#a97cf2', target: 14 },
+  sq:   { r: 20, hp: 10,  xp: 1,  dps: 8,  cost: 2, color: '#fff3a0', target: 330 },
+  tri:  { r: 23, hp: 49,  xp: 3,  dps: 12, cost: 3, color: '#ff6b6b', target: 70 },
+  pent: { r: 37, hp: 100, xp: 12, dps: 18, cost: 5, color: '#a97cf2', target: 26, home: { chance: 0.85, radius: 1100 } },
+  hex:  { r: 50, hp: 200, xp: 30, dps: 26, cost: 8, color: '#6fe3c1', target: 8,  home: { chance: 0.95, radius: 450 } },
 };
-const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon' };
+const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon' };
 const MAX_LEVEL = 45, MAX_STAT = 7;
 
 // XP (1 per square) needed to go from level N to N+1 (index 0 = level 1). Edit freely.
@@ -120,14 +122,26 @@ const STATS = [
 ];
 const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpeed: 1.5, regen: 1, body: 1 };
 
-// Wall blocks: [x, y, w, h]
-const WALLS = [
-  [1500,1500,400,70],[2100,1500,400,70],[1500,2430,400,70],[2100,2430,400,70],
-  [1500,1570,70,330],[1500,2100,70,330],[2430,1570,70,330],[2430,2100,70,330],
-  [600,600,300,70],[600,600,70,300],[3100,600,300,70],[3330,600,70,300],
-  [600,3330,300,70],[600,3100,70,300],[3100,3330,300,70],[3330,3100,70,300],
-  [1000,1950,160,100],[2840,1950,160,100],[1950,1000,100,160],[1950,2840,100,160],
-].map(([x, y, w, h]) => ({ x, y, w, h }));
+// Wall blocks, built from the arena size so the layout scales with the map.
+const WALLS = (() => {
+  const C = ARENA / 2, O = C - 2000, K = 900, L = 300, T = 70;
+  const list = [
+    // central box with a gap in the middle of every side
+    [1500,1500,400,70],[2100,1500,400,70],[1500,2430,400,70],[2100,2430,400,70],
+    [1500,1570,70,330],[1500,2100,70,330],[2430,1570,70,330],[2430,2100,70,330],
+    // small blocks around the box
+    [1000,1950,160,100],[2840,1950,160,100],[1950,1000,100,160],[1950,2840,100,160],
+  ].map(([x, y, w, h]) => [x + O, y + O, w, h]);
+  // an L-shaped bunker in every corner
+  for (const sx of [0, 1]) for (const sy of [0, 1]) {
+    list.push([sx ? ARENA - K - L : K, sy ? ARENA - K - T : K, L, T]);
+    list.push([sx ? ARENA - K - T : K, sy ? ARENA - K - L : K, T, L]);
+  }
+  // long cover walls halfway out on each side
+  list.push([C - 1900 - 35, C - 300, T, 600], [C + 1900 - 35, C - 300, T, 600]);
+  list.push([C - 300, C - 1900 - 35, 600, T], [C - 300, C + 1900 - 35, 600, T]);
+  return list.map(([x, y, w, h]) => ({ x, y, w, h }));
+})();
 
 /* --------------------------------------------------------------- utilities */
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -217,13 +231,13 @@ function randomFreePos(r, avoid = 0) {
 function recalc(t) {
   const old = t.maxHp, s = t.st;
   t.r = 25 * Math.pow(1.01, t.level - 1);
-  t.maxHp = 50 + 2 * (t.level - 1) + 20 * s.maxHp;
+  t.maxHp = 35 + 2 * (t.level - 1) + 20 * s.maxHp;
   if (old > 0) t.hp *= t.maxHp / old;
   t.reloadTime = 0.6 * Math.pow(0.9, s.reload);
   t.bulletSpeed = 600 + 85 * s.bSpeed;
   t.bulletDmg = 7 * (1 + 0.3 * s.bDmg);
   t.bulletHp = 2 + 2 * s.bHealth;
-  t.bodyDps = 24 * (1 + 0.4 * s.body);
+  t.bodyDps = 20 * (1 + 0.4 * s.body);
   t.bodyCost = 3 + s.body;
   t.maxSpeed = 300 * (1 + 0.07 * s.speed) * Math.pow(0.992, t.level - 1);
 }
@@ -235,7 +249,7 @@ function makeTank(name, color, bot) {
     st: { regen: 0, maxHp: 0, body: 0, bSpeed: 0, bHealth: 0, bDmg: 0, reload: 0, speed: 0 },
     hp: 0, maxHp: 0, r: 25, hitT: 0, recoil: 0, reloadT: 0, dmgT: 99, alive: true,
     ai: bot ? { mode: 'wander', persona: 'aggressive', timer: 0, target: null, strafe: 1, strafeT: 0, wx: 0, wy: 0, stuckT: 0, cx: 0, cy: 0, campT: 0 } : null,
-    respawnT: 0, remove: false,
+    respawnT: 0, remove: false, kills: 0,
   };
   recalc(t);
   t.hp = t.maxHp;
@@ -249,10 +263,10 @@ function makeTank(name, color, bot) {
 // anything that isn't clearly weaker, camper hides beside a wall and shoots from there.
 const PERSONAS = ['aggressive', 'aggressive', 'aggressive', 'skirmisher', 'skirmisher', 'coward', 'camper', 'camper'];
 const PERSONA = {
-  aggressive: { near: 180, far: 350, range: 680, fleeHp: 0.2, fleeLvl: 10 },
-  skirmisher: { near: 430, far: 620, range: 760, fleeHp: 0.45, fleeLvl: 6 },
+  aggressive: { near: 180, far: 350, range: 680, fleeHp: 0.2, fleeLvl: 5 },
+  skirmisher: { near: 430, far: 620, range: 760, fleeHp: 0.45, fleeLvl: 3 },
   coward:     { near: 380, far: 560, range: 700, fleeHp: 0.7, fleeLvl: -2 },
-  camper:     { near: 0, far: 0, range: 800, fleeHp: 0.4, fleeLvl: 6 },
+  camper:     { near: 0, far: 0, range: 800, fleeHp: 0.4, fleeLvl: 3 },
 };
 
 function spawnBot() {
@@ -275,6 +289,17 @@ function addXp(t, amount) {
     recalc(t);
   }
   if (t.level >= MAX_LEVEL) t.xp = 0;
+}
+
+// Killing a tank steals half of its levels (rounded down).
+function gainLevels(t, n) {
+  for (let i = 0; i < n && t.level < MAX_LEVEL; i++) {
+    t.totalXp += costFor(t.level);
+    t.level++;
+    if (givesPoint(t.level)) t.points++;
+  }
+  if (t.level >= MAX_LEVEL) t.xp = 0;
+  recalc(t);
 }
 
 function upgrade(t, i) {
@@ -335,7 +360,11 @@ function hurtTank(t, amt, src, srcName) {
 function killTank(t, killer, srcName) {
   t.alive = false; t.hp = 0;
   fx.push({ k: 'tank', x: t.x, y: t.y, r: t.r, angle: t.angle, color: t.color, t: 0, dur: 0.4 });
-  if (killer && killer.alive) addXp(killer, Math.max(8, Math.floor(t.totalXp * 0.6)));
+  if (killer && killer.alive) {
+    killer.kills++;
+    const n = Math.floor(t.level / 2);
+    if (n > 0) gainLevels(killer, n); else addXp(killer, 3);
+  }
   if (t.ai) t.respawnT = 3;
   if (t === player) showDeath(killer ? killer.name : (srcName || 'a square'));
 }
@@ -371,22 +400,29 @@ function pickCamp(t) {
 function botThink(t) {
   const ai = t.ai, P = PERSONA[ai.persona];
   ai.timer = rand(0.3, 0.6);
-  let best = null, bd = 1e18;
+
+  // The higher an enemy's level is above ours, the further away we notice (and run from) it.
+  const base = ai.persona === 'camper' ? 800 : 700;
+  let best = null, bs = 1e9;
   for (const o of tanks) {
     if (o === t || !o.alive) continue;
-    const d = (o.x - t.x) ** 2 + (o.y - t.y) ** 2;
-    if (d < bd) { bd = d; best = o; }
+    const d = Math.hypot(o.x - t.x, o.y - t.y);
+    const scary = Math.max(0, o.level - t.level - P.fleeLvl);
+    const range = Math.min(1500, base + scary * 45);
+    if (d < range && d / range < bs) { bs = d / range; best = o; }
   }
   const hpf = t.hp / t.maxHp;
+  const scared = !!best && (hpf < P.fleeHp || best.level > t.level + P.fleeLvl);
+  const okShape = s => !s.dead && s.hp <= 40 + t.level * 12;   // skip shapes far too tough for us
   ai.target = null; ai.mode = 'wander';
 
   if (ai.persona === 'camper') {
     ai.campT -= ai.timer;
     if (ai.campT <= 0) pickCamp(t);
-    if (best && bd < 800 * 800) { ai.target = best; ai.mode = hpf < P.fleeHp ? 'flee' : 'hold'; return; }
+    if (best) { ai.target = best; ai.mode = scared ? 'flee' : 'hold'; return; }
     let sq = null, sd = 520 * 520;
     for (const s of squares) {
-      if (s.dead) continue;
+      if (!okShape(s)) continue;
       const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
       if (d < sd) { sd = d; sq = s; }
     }
@@ -395,14 +431,10 @@ function botThink(t) {
     return;
   }
 
-  if (best && bd < 700 * 700) {
-    ai.target = best;
-    ai.mode = (hpf < P.fleeHp || best.level > t.level + P.fleeLvl) ? 'flee' : 'fight';
-    return;
-  }
-  let sq = null, sd = 1400 * 1400;
+  if (best) { ai.target = best; ai.mode = scared ? 'flee' : 'fight'; return; }
+  let sq = null, sd = 1800 * 1800;
   for (const s of squares) {
-    if (s.dead) continue;
+    if (!okShape(s)) continue;
     const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
     if (d < sd) { sd = d; sq = s; }
   }
@@ -410,6 +442,39 @@ function botThink(t) {
   if (Math.hypot(ai.wx - t.x, ai.wy - t.y) < 150) {
     const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y;
   }
+}
+
+// How far we can travel in direction a before hitting a wall or the map edge.
+function freeDist(t, a, maxD) {
+  const c = Math.cos(a), sn = Math.sin(a), m = t.r + 30;
+  for (let d = 30; d <= maxD; d += 30) {
+    const x = t.x + c * d, y = t.y + sn * d;
+    if (x < m || y < m || x > ARENA - m || y > ARENA - m) return d - 30;
+    for (const w of WALLS) if (hitRect(x, y, t.r + 14, w)) return d - 30;
+  }
+  return maxD;
+}
+
+// Bends a desired movement direction away from walls/corners towards open space,
+// so bots slide along obstacles instead of pinning themselves against them.
+function steer(t, mx, my, goal) {
+  const l = Math.hypot(mx, my);
+  const ai = t.ai, look = Math.min(240, goal);
+  if (l < 0.01 || look < 60) return [mx, my];
+  const base = Math.atan2(my, mx);
+  if (freeDist(t, base, look) >= look) { ai.lastDir = undefined; return [mx, my]; }
+  let best = base, bs = -1e9;
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8;
+    const fd = freeDist(t, a, 240);
+    let sc = Math.cos(angDiff(a, base)) + (fd / 240) * 1.8;
+    if (fd < 60) sc -= 1.5;
+    if (ai.lastDir !== undefined) sc += Math.cos(angDiff(a, ai.lastDir)) * 0.4;   // avoid dithering
+    if (sc > bs) { bs = sc; best = a; }
+  }
+  ai.lastDir = best;
+  const m = Math.min(1.2, l);
+  return [Math.cos(best) * m, Math.sin(best) * m];
 }
 
 function botControl(t, dt) {
@@ -423,7 +488,7 @@ function botControl(t, dt) {
   if (ai.strafeT <= 0) { ai.strafe = Math.random() < 0.5 ? -1 : 1; ai.strafeT = rand(1, 3); }
 
   o = ai.target;
-  let mx = 0, my = 0, tx = null, ty = null, maxRange = 0, dist = 1e9;
+  let mx = 0, my = 0, tx = null, ty = null, maxRange = 0, dist = 1e9, goal = 240;
   const valid = o && !o.dead && o.alive !== false;
 
   if (valid && ai.mode !== 'wander' && ai.mode !== 'camp') {
@@ -441,10 +506,10 @@ function botControl(t, dt) {
       maxRange = 600;
     } else if (ai.mode === 'hold') {
       const cdx = ai.cx - t.x, cdy = ai.cy - t.y, cd = Math.hypot(cdx, cdy);
-      if (cd > 90) { mx = cdx / cd; my = cdy / cd; }
+      if (cd > 90) { mx = cdx / cd; my = cdy / cd; goal = cd; }
       maxRange = P.range;
     } else {
-      if (d > 240) { mx = nx; my = ny; } else { mx = -ny * ai.strafe * 0.3; my = nx * ai.strafe * 0.3; }
+      if (d > 240) { mx = nx; my = ny; goal = d - 60; } else { mx = -ny * ai.strafe * 0.3; my = nx * ai.strafe * 0.3; }
       maxRange = 620;
     }
   } else {
@@ -453,12 +518,13 @@ function botControl(t, dt) {
     const dx = px - t.x, dy = py - t.y, d = Math.hypot(dx, dy) || 1;
     if (camping && d < 60) { /* settled in, wait */ }
     else {
-      mx = dx / d; my = dy / d;
+      mx = dx / d; my = dy / d; goal = d;
       tx = t.x + mx * 100; ty = t.y + my * 100;
     }
     if (!camping && d < 120) { const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y; }
   }
 
+  [mx, my] = steer(t, mx, my, goal);
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
 
@@ -474,7 +540,7 @@ function botControl(t, dt) {
   if ((mx || my) && sp < 30) ai.stuckT += dt; else ai.stuckT = 0;
   if (ai.stuckT > 1.2) {
     const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y;
-    ai.mode = 'wander'; ai.target = null; ai.timer = 2; ai.stuckT = 0;
+    ai.mode = 'wander'; ai.target = null; ai.timer = 2; ai.stuckT = 0; ai.lastDir = undefined;
     if (ai.persona === 'camper') pickCamp(t);
   }
   return { mx, my, fire };
@@ -497,11 +563,11 @@ function playerControl(t) {
 function spawnShape(type) {
   const d = SHAPES[type];
   for (let i = 0; i < 40; i++) {
-    let x, y, central = false;
-    if (type === 'pent' && Math.random() < 0.85) {
-      // most pentagons live in the middle of the map, a few wander elsewhere
-      central = true;
-      const a = rand(0, 6.283), rad = Math.sqrt(Math.random()) * 750;
+    let x, y, home = 0;
+    if (d.home && Math.random() < d.home.chance) {
+      // pentagons and hexagons mostly live in the middle of the map
+      home = d.home.radius;
+      const a = rand(0, 6.283), rad = Math.sqrt(Math.random()) * home;
       x = ARENA / 2 + Math.cos(a) * rad; y = ARENA / 2 + Math.sin(a) * rad;
     } else { x = rand(80, ARENA - 80); y = rand(80, ARENA - 80); }
     if (!freeSpot(x, y, d.r + 6)) continue;
@@ -510,10 +576,10 @@ function spawnShape(type) {
     if (near) continue;
     squares.push({
       type, r: d.r, x, y, vx: 0, vy: 0, rot: rand(0, 6.28),
-      rotV: type === 'pent' ? rand(-0.25, 0.25) : rand(-0.5, 0.5),
+      rotV: d.r > 30 ? rand(-0.25, 0.25) : rand(-0.5, 0.5),
       hp: d.hp, maxHp: d.hp, xp: d.xp, dps: d.dps, cost: d.cost, color: d.color,
       hitT: 0, dead: false, da: rand(0, 6.28), dT: rand(4, 10),
-      ds: type === 'pent' ? rand(2, 5) : rand(5, 12), central,
+      ds: d.r > 30 ? rand(2, 5) : rand(5, 12), home,
     });
     return true;
   }
@@ -551,7 +617,7 @@ function tick(dt) {
     if (s.dead) continue;
     s.dT -= dt;
     if (s.dT <= 0) { s.da += rand(-1.5, 1.5); s.dT = rand(4, 10); }
-    if (s.central) { const cx = ARENA / 2 - s.x, cy = ARENA / 2 - s.y; if (cx * cx + cy * cy > 1000 * 1000) s.da = Math.atan2(cy, cx); }
+    if (s.home) { const cx = ARENA / 2 - s.x, cy = ARENA / 2 - s.y, lim = s.home * 1.35; if (cx * cx + cy * cy > lim * lim) s.da = Math.atan2(cy, cx); }
     s.vx *= Math.pow(0.92, dt * 60); s.vy *= Math.pow(0.92, dt * 60);
     s.x += (Math.cos(s.da) * s.ds + s.vx) * dt;
     s.y += (Math.sin(s.da) * s.ds + s.vy) * dt;
@@ -667,12 +733,12 @@ function tick(dt) {
 
   sqTimer -= dt;
   if (sqTimer <= 0) {
-    const cnt = { sq: 0, tri: 0, pent: 0 };
+    const cnt = { sq: 0, tri: 0, pent: 0, hex: 0 };
     for (const s of squares) cnt[s.type]++;
-    for (const type of ['pent', 'tri', 'sq']) {
+    for (const type of ['hex', 'pent', 'tri', 'sq']) {
       if (cnt[type] < SHAPES[type].target) { spawnShape(type); break; }
     }
-    sqTimer = 0.15;
+    sqTimer = 0.06;
   }
 }
 
@@ -743,7 +809,8 @@ function drawShape(s, alpha, sc) {
   ctx.fillStyle = f; ctx.strokeStyle = st; ctx.lineWidth = 4; ctx.lineJoin = 'round';
   if (s.type === 'sq') polyPath(4, 24, -Math.PI / 4, 7);
   else if (s.type === 'tri') polyPath(3, 28, -Math.PI / 2, 7);
-  else polyPath(5, 42, -Math.PI / 2, 9);
+  else if (s.type === 'pent') polyPath(5, 42, -Math.PI / 2, 9);
+  else polyPath(6, 56, -Math.PI / 2, 11);
   ctx.fill(); ctx.stroke();
   ctx.restore();
 }
@@ -801,7 +868,11 @@ function drawWorld() {
   for (const t of tanks) if (t.alive) drawTank(t, 1, 1);
   for (const t of tanks) {
     if (!t.alive) continue;
-    text(t.name, t.x, t.y - t.r - 16, t.r * 0.5 + 7);
+    const fs = t.r * 0.5 + 7;
+    if (t.ai) {
+      text(t.name, t.x, t.y - t.r - 32, fs);
+      text(`Level ${t.level}`, t.x, t.y - t.r - 14, fs * 0.8);
+    } else text(t.name, t.x, t.y - t.r - 16, fs);
     if (t.hp < t.maxHp) bar(t.x - t.r * 0.9, t.y + t.r + 14, t.r * 1.8, 7, t.hp / t.maxHp, HEAL_COLOR, 1.5);
   }
 
@@ -819,17 +890,18 @@ function drawHUD() {
   const u = ui, t = player;
 
   // leaderboard
-  const board = tanks.filter(x => x.alive).sort((a, b) => b.totalXp - a.totalXp).slice(0, 7);
+  const board = tanks.filter(x => x.alive).sort((a, b) => b.level - a.level || b.totalXp - a.totalXp).slice(0, 7);
   const lw = 230 * u, lx = W - 16 * u - lw;
   let ly = 24 * u;
   text('Top Tanks', lx + lw / 2, ly, 22 * u);
   ly += 20 * u;
-  const top = Math.max(1, board[0] ? board[0].totalXp : 1);
+  const top = Math.max(1, board[0] ? board[0].level : 1);
   board.forEach((b, i) => {
     const y = ly + i * 21 * u, h = 17 * u;
-    bar(lx, y, lw, h, Math.max(0.05, b.totalXp / top), b.color, 2 * u);
-    text(`${b.name} - ${fmt(b.totalXp)}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
+    bar(lx, y, lw, h, Math.max(0.05, b.level / top), b.color, 2 * u);
+    text(`${b.name} - Lvl ${b.level}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
   });
+  if (t && t.alive) text(`Kills: ${t.kills}`, lx + lw / 2, ly + 7 * 21 * u + 10 * u, 17 * u);
 
   if (!t || !t.alive) { uiRows.length = 0; return; }
 
@@ -861,7 +933,7 @@ function drawHUD() {
       ctx.fillStyle = k < t.st[s.key] ? s.color : 'rgba(255,255,255,0.13)'; ctx.fill();
     }
     text(s.name, x0 + 13 * u, ry + rowH / 2 + 1, 12.5 * u, 'left');
-    text(`[${i + 1}]`, x0 + rw - 12 * u, ry + rowH / 2 + 1, 11.5 * u, 'right');
+    text(`[${i + 1}]`, x0 + 6 * u + (MAX_STAT - 0.5) * seg, ry + rowH / 2 + 1, 11.5 * u, 'center');
     if (t.points > 0 && t.st[s.key] < MAX_STAT) {
       const bx = x0 + rw + 17 * u, by = ry + rowH / 2;
       ctx.beginPath(); ctx.arc(bx, by, 10 * u, 0, Math.PI * 2);
@@ -938,7 +1010,7 @@ function startPlay() {
 
 function showDeath(by) {
   document.getElementById('deadMsg').textContent = `You were destroyed by ${by}`;
-  document.getElementById('deadStats').textContent = `Level ${player.level}  -  Score ${fmt(player.totalXp)}`;
+  document.getElementById('deadStats').textContent = `Level ${player.level}  -  Kills ${player.kills}`;
   deadEl.style.display = 'flex';
 }
 
