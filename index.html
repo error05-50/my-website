@@ -107,7 +107,7 @@ const BARREL_COLOR = '#6f7782';
 const HEAL_COLOR = '#7be495';
 
 const PLAYER_COLOR = '#2f8cff';
-const COLORS = ['#ff6b6b', '#2ec4b6', '#f15bb5', '#8ac926', '#ff9f43', '#c77dff'];  // bot colours (never blue)
+const COLORS = ['#ff5252', '#ff9f43', '#ffd23f', '#4cd964', '#2ec4b6', '#f15bb5', '#a56cf2', '#c68b59'];  // bot colours: red, orange, yellow, green, teal, pink, purple, brown (never blue)
 const NAMES = ['Bolt','Nova','Pixel','Rusty','Tanker','Zap','Mochi','Blitz','Echo','Juno','Kilo','Vex','Orbit','Pip','Dash','Sprout','Gizmo','Moss'];
 
 const STATS = [
@@ -273,7 +273,12 @@ function spawnBot() {
   const used = new Set(tanks.map(t => t.name));
   let name = pick(NAMES), tries = 0;
   while (used.has(name) && tries++ < 20) name = pick(NAMES);
-  const t = makeTank(name, pick(COLORS), true);
+  // always pick one of the least-used colours so the lobby stays varied
+  const useC = {};
+  for (const x of tanks) useC[x.color] = (useC[x.color] || 0) + 1;
+  const minC = Math.min(...COLORS.map(c => useC[c] || 0));
+  const freeC = COLORS.filter(c => (useC[c] || 0) === minC);
+  const t = makeTank(name, pick(freeC), true);
   t.ai.persona = pick(PERSONAS);
   tanks.push(t);
 }
@@ -344,7 +349,7 @@ function stepTank(t, c, dt) {
   t.recoil = Math.max(0, t.recoil - dt * 7);
   t.reloadT = Math.max(0, t.reloadT - dt);
   t.dmgT += dt;
-  if (c.fire && t.reloadT <= 0) { shoot(t); t.reloadT = t.reloadTime; }
+  if (c.fire && t.reloadT <= 0) { shoot(t); t.reloadT = t.reloadTime * (t.ai ? 1.4 : 1); }
   if (t.hp < t.maxHp) {
     const heal = t.dmgT > 8 ? t.maxHp * (0.03 + 0.012 * t.st.regen) : 0.3 + 0.35 * t.st.regen;
     t.hp = Math.min(t.maxHp, t.hp + heal * dt);
@@ -400,6 +405,7 @@ function pickCamp(t) {
 function botThink(t) {
   const ai = t.ai, P = PERSONA[ai.persona];
   ai.timer = rand(0.3, 0.6);
+  ai.aimErr = rand(-0.1, 0.1);
 
   // The higher an enemy's level is above ours, the further away we notice (and run from) it.
   const base = ai.persona === 'camper' ? 800 : 700;
@@ -530,10 +536,12 @@ function botControl(t, dt) {
 
   let fire = false;
   if (tx !== null) {
-    const des = Math.atan2(ty - t.y, tx - t.x);
-    const diff = angDiff(des, t.angle), mt = 6 * dt;
+    const farming = ai.mode === 'farm';
+    const des = Math.atan2(ty - t.y, tx - t.x) + (farming ? ai.aimErr : 0);
+    const rate = farming ? 2.2 : (ai.mode === 'hold' ? 3.5 : (ai.mode === 'wander' || ai.mode === 'camp') ? 3 : 5);
+    const diff = angDiff(des, t.angle), mt = rate * dt;
     t.angle += clamp(diff, -mt, mt);
-    if (maxRange && Math.abs(angDiff(des, t.angle)) < 0.2 && dist < maxRange) fire = true;
+    if (maxRange && Math.abs(angDiff(des, t.angle)) < (farming ? 0.1 : 0.2) && dist < maxRange) fire = true;
   }
 
   const sp = Math.hypot(t.vx, t.vy);
@@ -570,7 +578,7 @@ function spawnShape(type) {
       const a = rand(0, 6.283), rad = Math.sqrt(Math.random()) * home;
       x = ARENA / 2 + Math.cos(a) * rad; y = ARENA / 2 + Math.sin(a) * rad;
     } else { x = rand(80, ARENA - 80); y = rand(80, ARENA - 80); }
-    if (!freeSpot(x, y, d.r + 6)) continue;
+    if (!freeSpot(x, y, d.r + 30)) continue;
     let near = false;
     for (const t of tanks) if (t.alive && (t.x - x) ** 2 + (t.y - y) ** 2 < 300 * 300) { near = true; break; }
     if (near) continue;
@@ -721,8 +729,18 @@ function tick(dt) {
   }
   for (const s of squares) {
     if (s.dead) continue;
-    for (const w of WALLS) pushOut(s, s.r, w);
-    bound(s, s.r);
+    for (const w of WALLS) {
+      if (pushOut(s, s.r + GRID, w)) {
+        // rest one grid square off the wall and head away from it
+        const cx = clamp(s.x, w.x, w.x + w.w), cy = clamp(s.y, w.y, w.y + w.h);
+        s.da = Math.atan2(s.y - cy, s.x - cx) + rand(-0.6, 0.6); s.dT = rand(4, 10);
+      }
+    }
+    const sm = s.r + GRID;
+    if (s.x < sm || s.y < sm || s.x > ARENA - sm || s.y > ARENA - sm) {
+      bound(s, sm);
+      s.da = Math.atan2(ARENA / 2 - s.y, ARENA / 2 - s.x) + rand(-0.6, 0.6); s.dT = rand(4, 10);
+    }
   }
 
   // cleanup
@@ -890,7 +908,7 @@ function drawHUD() {
   const u = ui, t = player;
 
   // leaderboard
-  const board = tanks.filter(x => x.alive).sort((a, b) => b.level - a.level || b.totalXp - a.totalXp).slice(0, 7);
+  const board = tanks.filter(x => x.alive).sort((a, b) => b.level - a.level || b.totalXp - a.totalXp).slice(0, 10);
   const lw = 230 * u, lx = W - 16 * u - lw;
   let ly = 24 * u;
   text('Top Tanks', lx + lw / 2, ly, 22 * u);
@@ -901,7 +919,7 @@ function drawHUD() {
     bar(lx, y, lw, h, Math.max(0.05, b.level / top), b.color, 2 * u);
     text(`${b.name} - Lvl ${b.level}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
   });
-  if (t && t.alive) text(`Kills: ${t.kills}`, lx + lw / 2, ly + 7 * 21 * u + 10 * u, 17 * u);
+  if (t && t.alive) text(`Kills: ${t.kills}`, lx + lw / 2, ly + 10 * 21 * u + 10 * u, 17 * u);
 
   if (!t || !t.alive) { uiRows.length = 0; return; }
 
