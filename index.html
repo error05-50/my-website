@@ -1,24 +1,1001 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>My Website</title>
-    <style>
-        body {
-            background: #151515;
-            color: white;
-            font-family: Arial;
-            text-align: center;
-            padding: 100px 20px;
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tank.io</title>
+<meta name="description" content="tank.io: a top-down tank arena. Shoot squares, level up, spend upgrade points, and outlast the bots.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #9a9ea3;
+    font-family: Ubuntu, "Segoe UI", Roboto, Arial, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
 
-        h1 {
-            color: #58a6ff;
-        }
-    </style>
+  .overlay {
+    position: fixed; inset: 0; z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(60, 64, 70, 0.38);
+  }
+  .card { text-align: center; color: #fff; padding: 0 20px; }
+  h1 {
+    margin: 0 0 18px; font-size: clamp(40px, 9vw, 84px); font-weight: 700; letter-spacing: 1px;
+    color: #fff; -webkit-text-stroke: 10px #3b4047; paint-order: stroke fill;
+  }
+  h2 {
+    margin: 0 0 8px; font-size: clamp(30px, 6vw, 52px); font-weight: 700;
+    color: #fff; -webkit-text-stroke: 8px #3b4047; paint-order: stroke fill;
+  }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  input {
+    width: 260px; padding: 12px 14px; font: 700 20px Ubuntu, "Segoe UI", Arial, sans-serif;
+    text-align: center; color: #3b4047; background: #f4f5f6;
+    border: 4px solid #4a4f55; border-radius: 10px; outline: none;
+  }
+  input:focus-visible { border-color: #2ec4b6; }
+  button {
+    padding: 12px 28px; font: 700 20px Ubuntu, "Segoe UI", Arial, sans-serif; color: #fff;
+    background: #2ec4b6; border: 4px solid #1f8f84; border-radius: 10px; cursor: pointer;
+  }
+  button:hover { background: #3fd5c7; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .hint {
+    margin: 22px auto 0; max-width: 460px; font-size: 15px; line-height: 1.55; color: #fff;
+    text-shadow: 0 0 4px #3b4047, 0 0 4px #3b4047, 0 0 4px #3b4047;
+  }
+  #dead { display: none; }
+  #deadStats { margin: 0 0 22px; font-size: 22px; font-weight: 700; text-shadow: 0 0 5px #3b4047, 0 0 5px #3b4047; }
+</style>
 </head>
 <body>
-    <h1>Welcome to my website!</h1>
-    <p>I've built my first website.</p>
+<canvas id="c"></canvas>
+
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>tank.io</h1>
+    <div class="row">
+      <input id="name" maxlength="15" placeholder="Enter your name" autocomplete="off" spellcheck="false" aria-label="Your name">
+      <button id="play">Play</button>
+    </div>
+    <p class="hint">Move with WASD or the arrow keys. Aim with the mouse, hold click or Space to fire, E toggles auto-fire, R toggles auto-rotate. Spend upgrade points with 1–8 or by clicking the stat bars.</p>
+  </div>
+</div>
+
+<div id="dead" class="overlay">
+  <div class="card">
+    <h2 id="deadMsg">You were destroyed</h2>
+    <p id="deadStats"></p>
+    <button id="cont">Continue</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ config */
+const ARENA = 4000;
+const GRID = 25;
+const STEP = 1 / 60;
+const BOT_COUNT = 7;
+const BULLET_LIFE = 2.0;
+// Shapes you can shoot. hp is measured against a base bullet (7 damage):
+// square = 2 hits, triangle = 7 hits, pentagon = 15 hits. xp is what each is worth.
+const SHAPES = {
+  sq:   { r: 20, hp: 10,  xp: 1,  dps: 12, cost: 2, color: '#fff3a0', target: 150 },
+  tri:  { r: 23, hp: 49,  xp: 3,  dps: 16, cost: 3, color: '#ff6b6b', target: 32 },
+  pent: { r: 37, hp: 100, xp: 12, dps: 26, cost: 5, color: '#a97cf2', target: 14 },
+};
+const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon' };
+const MAX_LEVEL = 45, MAX_STAT = 7;
+
+// XP (1 per square) needed to go from level N to N+1 (index 0 = level 1). Edit freely.
+const LEVEL_COST = [3, 5, 7, 10, 14, 18, 23, 28];
+const costFor = L => (L - 1 < LEVEL_COST.length ? LEVEL_COST[L - 1] : 28 + (L - 8) * 5);
+const givesPoint = L => L <= 28 || (L <= 45 && L % 3 === 0);
+
+const FLOOR = '#d5d8dc';
+const WALL_FILL = '#9a9ea3';
+const WALL_LINE = '#4a4f55';
+const BARREL_COLOR = '#6f7782';
+const HEAL_COLOR = '#7be495';
+
+const PLAYER_COLOR = '#2f8cff';
+const COLORS = ['#ff6b6b', '#2ec4b6', '#f15bb5', '#8ac926', '#ff9f43', '#c77dff'];  // bot colours (never blue)
+const NAMES = ['Bolt','Nova','Pixel','Rusty','Tanker','Zap','Mochi','Blitz','Echo','Juno','Kilo','Vex','Orbit','Pip','Dash','Sprout','Gizmo','Moss'];
+
+const STATS = [
+  { key: 'regen',   name: 'Health Regen',  color: '#f4554f' },
+  { key: 'maxHp',   name: 'Tank Health',   color: '#ff9a3c' },
+  { key: 'body',    name: 'Body Damage',   color: '#ffd84a' },
+  { key: 'bSpeed',  name: 'Bullet Speed',  color: '#5ddc6b' },
+  { key: 'bHealth', name: 'Bullet Health', color: '#3fd0d4' },
+  { key: 'bDmg',    name: 'Bullet Damage', color: '#4a8cff' },
+  { key: 'reload',  name: 'Reload',        color: '#a76bf0' },
+  { key: 'speed',   name: 'Movespeed',     color: '#ef73b8' },
+];
+const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpeed: 1.5, regen: 1, body: 1 };
+
+// Wall blocks: [x, y, w, h]
+const WALLS = [
+  [1500,1500,400,70],[2100,1500,400,70],[1500,2430,400,70],[2100,2430,400,70],
+  [1500,1570,70,330],[1500,2100,70,330],[2430,1570,70,330],[2430,2100,70,330],
+  [600,600,300,70],[600,600,70,300],[3100,600,300,70],[3330,600,70,300],
+  [600,3330,300,70],[600,3100,70,300],[3100,3330,300,70],[3330,3100,70,300],
+  [1000,1950,160,100],[2840,1950,160,100],[1950,1000,100,160],[1950,2840,100,160],
+].map(([x, y, w, h]) => ({ x, y, w, h }));
+
+/* --------------------------------------------------------------- utilities */
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const pick = a => a[(Math.random() * a.length) | 0];
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+const fmt = n => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.floor(n)));
+
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+const css = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+function pal(hex, hit) {
+  let c = hexRgb(hex);
+  if (hit > 0) {
+    const k = Math.min(1, hit / 0.12) * 0.55;
+    c = [c[0] + (255 - c[0]) * k, c[1] + (70 - c[1]) * k, c[2] + (70 - c[2]) * k];
+  }
+  return [css(c), css(c.map(v => v * 0.72))];
+}
+
+function hitRect(x, y, r, w) {
+  const cx = clamp(x, w.x, w.x + w.w), cy = clamp(y, w.y, w.y + w.h);
+  return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r;
+}
+function pushOut(e, r, w) {
+  const cx = clamp(e.x, w.x, w.x + w.w), cy = clamp(e.y, w.y, w.y + w.h);
+  const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return false;
+  let nx, ny, ov;
+  if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; ov = r - d; }
+  else {
+    const l = e.x - w.x, rt = w.x + w.w - e.x, tp = e.y - w.y, bt = w.y + w.h - e.y;
+    const m = Math.min(l, rt, tp, bt);
+    if (m === l) { nx = -1; ny = 0; ov = l + r; }
+    else if (m === rt) { nx = 1; ny = 0; ov = rt + r; }
+    else if (m === tp) { nx = 0; ny = -1; ov = tp + r; }
+    else { nx = 0; ny = 1; ov = bt + r; }
+  }
+  e.x += nx * ov; e.y += ny * ov;
+  const vn = e.vx * nx + e.vy * ny;
+  if (vn < 0) { e.vx -= vn * nx; e.vy -= vn * ny; }
+  return true;
+}
+function bound(e, r) {
+  if (e.x < r) { e.x = r; if (e.vx < 0) e.vx = 0; }
+  if (e.x > ARENA - r) { e.x = ARENA - r; if (e.vx > 0) e.vx = 0; }
+  if (e.y < r) { e.y = r; if (e.vy < 0) e.vy = 0; }
+  if (e.y > ARENA - r) { e.y = ARENA - r; if (e.vy > 0) e.vy = 0; }
+}
+const freeSpot = (x, y, r) => !WALLS.some(w => hitRect(x, y, r + 10, w));
+
+/* ------------------------------------------------------------------- state */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1, ui = 1;
+let tanks = [], bullets = [], squares = [], fx = [];
+let player = null;
+let sqTimer = 0, autoFire = false, autoSpin = false;
+const cam = { x: ARENA / 2, y: ARENA / 2, s: 0 };
+const keys = {};
+const mouse = { x: 0, y: 0, down: false };
+const uiRows = [];
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ui = clamp(Math.min(W / 1250, H / 700), 0.8, 1.9);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function randomFreePos(r, avoid = 0) {
+  for (let i = 0; i < 60; i++) {
+    const x = rand(150, ARENA - 150), y = rand(150, ARENA - 150);
+    if (!freeSpot(x, y, r)) continue;
+    if (avoid) {
+      let ok = true;
+      for (const t of tanks) if (t.alive && (t.x - x) ** 2 + (t.y - y) ** 2 < avoid * avoid) { ok = false; break; }
+      if (!ok) continue;
+    }
+    return { x, y };
+  }
+  return { x: ARENA / 2, y: ARENA / 2 };
+}
+
+/* ------------------------------------------------------------------- tanks */
+function recalc(t) {
+  const old = t.maxHp, s = t.st;
+  t.r = 25 * Math.pow(1.01, t.level - 1);
+  t.maxHp = 50 + 2 * (t.level - 1) + 20 * s.maxHp;
+  if (old > 0) t.hp *= t.maxHp / old;
+  t.reloadTime = 0.6 * Math.pow(0.9, s.reload);
+  t.bulletSpeed = 600 + 85 * s.bSpeed;
+  t.bulletDmg = 7 * (1 + 0.3 * s.bDmg);
+  t.bulletHp = 2 + 2 * s.bHealth;
+  t.bodyDps = 24 * (1 + 0.4 * s.body);
+  t.bodyCost = 3 + s.body;
+  t.maxSpeed = 300 * (1 + 0.07 * s.speed) * Math.pow(0.992, t.level - 1);
+}
+
+function makeTank(name, color, bot) {
+  const t = {
+    name, color, x: 0, y: 0, vx: 0, vy: 0, angle: rand(0, 6.28),
+    level: 1, xp: 0, totalXp: 0, points: 0,
+    st: { regen: 0, maxHp: 0, body: 0, bSpeed: 0, bHealth: 0, bDmg: 0, reload: 0, speed: 0 },
+    hp: 0, maxHp: 0, r: 25, hitT: 0, recoil: 0, reloadT: 0, dmgT: 99, alive: true,
+    ai: bot ? { mode: 'wander', persona: 'aggressive', timer: 0, target: null, strafe: 1, strafeT: 0, wx: 0, wy: 0, stuckT: 0, cx: 0, cy: 0, campT: 0 } : null,
+    respawnT: 0, remove: false,
+  };
+  recalc(t);
+  t.hp = t.maxHp;
+  const p = randomFreePos(t.r + 10, bot ? 500 : 900);
+  t.x = p.x; t.y = p.y;
+  if (t.ai) { t.ai.wx = t.x; t.ai.wy = t.y; }
+  return t;
+}
+
+// Bot personalities: aggressive rushes in, skirmisher kites at range, coward runs from
+// anything that isn't clearly weaker, camper hides beside a wall and shoots from there.
+const PERSONAS = ['aggressive', 'aggressive', 'aggressive', 'skirmisher', 'skirmisher', 'coward', 'camper', 'camper'];
+const PERSONA = {
+  aggressive: { near: 180, far: 350, range: 680, fleeHp: 0.2, fleeLvl: 10 },
+  skirmisher: { near: 430, far: 620, range: 760, fleeHp: 0.45, fleeLvl: 6 },
+  coward:     { near: 380, far: 560, range: 700, fleeHp: 0.7, fleeLvl: -2 },
+  camper:     { near: 0, far: 0, range: 800, fleeHp: 0.4, fleeLvl: 6 },
+};
+
+function spawnBot() {
+  const used = new Set(tanks.map(t => t.name));
+  let name = pick(NAMES), tries = 0;
+  while (used.has(name) && tries++ < 20) name = pick(NAMES);
+  const t = makeTank(name, pick(COLORS), true);
+  t.ai.persona = pick(PERSONAS);
+  tanks.push(t);
+}
+
+function addXp(t, amount) {
+  t.totalXp += amount;
+  if (t.level >= MAX_LEVEL) return;
+  t.xp += amount;
+  while (t.level < MAX_LEVEL && t.xp >= costFor(t.level)) {
+    t.xp -= costFor(t.level);
+    t.level++;
+    if (givesPoint(t.level)) t.points++;
+    recalc(t);
+  }
+  if (t.level >= MAX_LEVEL) t.xp = 0;
+}
+
+function upgrade(t, i) {
+  const s = STATS[i];
+  if (!s || t.points <= 0 || t.st[s.key] >= MAX_STAT) return;
+  t.st[s.key]++; t.points--;
+  recalc(t);
+}
+
+function botUpgrade(t) {
+  while (t.points > 0) {
+    const opts = [];
+    let tot = 0;
+    for (const s of STATS) if (t.st[s.key] < MAX_STAT) { opts.push([s.key, BOT_WEIGHT[s.key]]); tot += BOT_WEIGHT[s.key]; }
+    if (!opts.length) break;
+    let r = Math.random() * tot, chosen = opts[opts.length - 1][0];
+    for (const [k, w] of opts) { r -= w; if (r <= 0) { chosen = k; break; } }
+    t.st[chosen]++; t.points--;
+  }
+  recalc(t);
+}
+
+function shoot(t) {
+  const c = Math.cos(t.angle), s = Math.sin(t.angle);
+  const len = t.r * 1.95;
+  bullets.push({
+    x: t.x + c * len, y: t.y + s * len,
+    vx: c * t.bulletSpeed, vy: s * t.bulletSpeed,
+    r: t.r * 0.42, dmg: t.bulletDmg, hp: t.bulletHp,
+    owner: t, color: t.color, life: BULLET_LIFE, dead: false,
+  });
+  t.recoil = 1;
+  t.vx -= c * 55; t.vy -= s * 55;
+}
+
+function stepTank(t, c, dt) {
+  const k = 1 - Math.exp(-5 * dt);
+  t.vx += (c.mx * t.maxSpeed - t.vx) * k;
+  t.vy += (c.my * t.maxSpeed - t.vy) * k;
+  t.x += t.vx * dt; t.y += t.vy * dt;
+  t.hitT = Math.max(0, t.hitT - dt);
+  t.recoil = Math.max(0, t.recoil - dt * 7);
+  t.reloadT = Math.max(0, t.reloadT - dt);
+  t.dmgT += dt;
+  if (c.fire && t.reloadT <= 0) { shoot(t); t.reloadT = t.reloadTime; }
+  if (t.hp < t.maxHp) {
+    const heal = t.dmgT > 8 ? t.maxHp * (0.03 + 0.012 * t.st.regen) : 0.3 + 0.35 * t.st.regen;
+    t.hp = Math.min(t.maxHp, t.hp + heal * dt);
+  }
+}
+
+function hurtTank(t, amt, src, srcName) {
+  if (!t.alive) return;
+  t.hp -= amt; t.hitT = 0.12; t.dmgT = 0;
+  if (t.hp <= 0) killTank(t, src, srcName);
+}
+
+function killTank(t, killer, srcName) {
+  t.alive = false; t.hp = 0;
+  fx.push({ k: 'tank', x: t.x, y: t.y, r: t.r, angle: t.angle, color: t.color, t: 0, dur: 0.4 });
+  if (killer && killer.alive) addXp(killer, Math.max(8, Math.floor(t.totalXp * 0.6)));
+  if (t.ai) t.respawnT = 3;
+  if (t === player) showDeath(killer ? killer.name : (srcName || 'a square'));
+}
+
+function killSquare(s, killer) {
+  if (s.dead) return;
+  s.dead = true;
+  fx.push({ k: 'square', type: s.type, color: s.color, x: s.x, y: s.y, rot: s.rot, t: 0, dur: 0.28 });
+  if (killer && killer.alive) addXp(killer, s.xp);
+}
+
+function killBullet(b) {
+  if (b.dead) return;
+  b.dead = true;
+  fx.push({ k: 'bullet', x: b.x, y: b.y, r: b.r, color: b.color, t: 0, dur: 0.2 });
+}
+
+/* --------------------------------------------------------------------- bots */
+function pickCamp(t) {
+  const ai = t.ai;
+  for (let i = 0; i < 25; i++) {
+    const w = pick(WALLS);
+    let x, y;
+    if (w.w >= w.h) { x = w.x + rand(0, w.w); y = Math.random() < 0.5 ? w.y - 45 : w.y + w.h + 45; }
+    else { y = w.y + rand(0, w.h); x = Math.random() < 0.5 ? w.x - 45 : w.x + w.w + 45; }
+    if (x > 100 && x < ARENA - 100 && y > 100 && y < ARENA - 100 && freeSpot(x, y, t.r + 5)) {
+      ai.cx = x; ai.cy = y; ai.campT = rand(25, 45); return;
+    }
+  }
+  ai.cx = t.x; ai.cy = t.y; ai.campT = 10;
+}
+
+function botThink(t) {
+  const ai = t.ai, P = PERSONA[ai.persona];
+  ai.timer = rand(0.3, 0.6);
+  let best = null, bd = 1e18;
+  for (const o of tanks) {
+    if (o === t || !o.alive) continue;
+    const d = (o.x - t.x) ** 2 + (o.y - t.y) ** 2;
+    if (d < bd) { bd = d; best = o; }
+  }
+  const hpf = t.hp / t.maxHp;
+  ai.target = null; ai.mode = 'wander';
+
+  if (ai.persona === 'camper') {
+    ai.campT -= ai.timer;
+    if (ai.campT <= 0) pickCamp(t);
+    if (best && bd < 800 * 800) { ai.target = best; ai.mode = hpf < P.fleeHp ? 'flee' : 'hold'; return; }
+    let sq = null, sd = 520 * 520;
+    for (const s of squares) {
+      if (s.dead) continue;
+      const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
+      if (d < sd) { sd = d; sq = s; }
+    }
+    if (sq) { ai.target = sq; ai.mode = 'hold'; return; }
+    ai.mode = 'camp';
+    return;
+  }
+
+  if (best && bd < 700 * 700) {
+    ai.target = best;
+    ai.mode = (hpf < P.fleeHp || best.level > t.level + P.fleeLvl) ? 'flee' : 'fight';
+    return;
+  }
+  let sq = null, sd = 1400 * 1400;
+  for (const s of squares) {
+    if (s.dead) continue;
+    const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
+    if (d < sd) { sd = d; sq = s; }
+  }
+  if (sq) { ai.target = sq; ai.mode = 'farm'; return; }
+  if (Math.hypot(ai.wx - t.x, ai.wy - t.y) < 150) {
+    const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y;
+  }
+}
+
+function botControl(t, dt) {
+  const ai = t.ai, P = PERSONA[ai.persona];
+  if (t.points > 0) botUpgrade(t);
+  let o = ai.target;
+  if (ai.mode !== 'wander' && ai.mode !== 'camp' && !(o && !o.dead && o.alive !== false)) ai.timer = 0;
+  ai.timer -= dt;
+  if (ai.timer <= 0) botThink(t);
+  ai.strafeT -= dt;
+  if (ai.strafeT <= 0) { ai.strafe = Math.random() < 0.5 ? -1 : 1; ai.strafeT = rand(1, 3); }
+
+  o = ai.target;
+  let mx = 0, my = 0, tx = null, ty = null, maxRange = 0, dist = 1e9;
+  const valid = o && !o.dead && o.alive !== false;
+
+  if (valid && ai.mode !== 'wander' && ai.mode !== 'camp') {
+    const dx = o.x - t.x, dy = o.y - t.y, d = Math.hypot(dx, dy) || 1;
+    dist = d;
+    const lead = d / t.bulletSpeed;
+    tx = o.x + (o.vx || 0) * lead; ty = o.y + (o.vy || 0) * lead;
+    const nx = dx / d, ny = dy / d;
+    if (ai.mode === 'fight') {
+      if (d > P.far) { mx = nx; my = ny; } else if (d < P.near) { mx = -nx; my = -ny; }
+      mx += -ny * ai.strafe * 0.6; my += nx * ai.strafe * 0.6;
+      maxRange = P.range;
+    } else if (ai.mode === 'flee') {
+      mx = -nx - ny * ai.strafe * 0.4; my = -ny + nx * ai.strafe * 0.4;
+      maxRange = 600;
+    } else if (ai.mode === 'hold') {
+      const cdx = ai.cx - t.x, cdy = ai.cy - t.y, cd = Math.hypot(cdx, cdy);
+      if (cd > 90) { mx = cdx / cd; my = cdy / cd; }
+      maxRange = P.range;
+    } else {
+      if (d > 240) { mx = nx; my = ny; } else { mx = -ny * ai.strafe * 0.3; my = nx * ai.strafe * 0.3; }
+      maxRange = 620;
+    }
+  } else {
+    const camping = ai.mode === 'camp';
+    const px = camping ? ai.cx : ai.wx, py = camping ? ai.cy : ai.wy;
+    const dx = px - t.x, dy = py - t.y, d = Math.hypot(dx, dy) || 1;
+    if (camping && d < 60) { /* settled in, wait */ }
+    else {
+      mx = dx / d; my = dy / d;
+      tx = t.x + mx * 100; ty = t.y + my * 100;
+    }
+    if (!camping && d < 120) { const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y; }
+  }
+
+  const l = Math.hypot(mx, my);
+  if (l > 1) { mx /= l; my /= l; }
+
+  let fire = false;
+  if (tx !== null) {
+    const des = Math.atan2(ty - t.y, tx - t.x);
+    const diff = angDiff(des, t.angle), mt = 6 * dt;
+    t.angle += clamp(diff, -mt, mt);
+    if (maxRange && Math.abs(angDiff(des, t.angle)) < 0.2 && dist < maxRange) fire = true;
+  }
+
+  const sp = Math.hypot(t.vx, t.vy);
+  if ((mx || my) && sp < 30) ai.stuckT += dt; else ai.stuckT = 0;
+  if (ai.stuckT > 1.2) {
+    const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y;
+    ai.mode = 'wander'; ai.target = null; ai.timer = 2; ai.stuckT = 0;
+    if (ai.persona === 'camper') pickCamp(t);
+  }
+  return { mx, my, fire };
+}
+
+function playerControl(t) {
+  let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  let my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  const l = Math.hypot(mx, my);
+  if (l > 0) { mx /= l; my /= l; }
+  if (autoSpin) t.angle += 2.2 * STEP;
+  else {
+    const wx = (mouse.x - W / 2) / cam.s + cam.x, wy = (mouse.y - H / 2) / cam.s + cam.y;
+    t.angle = Math.atan2(wy - t.y, wx - t.x);
+  }
+  return { mx, my, fire: mouse.down || keys.space || autoFire };
+}
+
+/* ------------------------------------------------------------------ squares */
+function spawnShape(type) {
+  const d = SHAPES[type];
+  for (let i = 0; i < 40; i++) {
+    let x, y, central = false;
+    if (type === 'pent' && Math.random() < 0.85) {
+      // most pentagons live in the middle of the map, a few wander elsewhere
+      central = true;
+      const a = rand(0, 6.283), rad = Math.sqrt(Math.random()) * 750;
+      x = ARENA / 2 + Math.cos(a) * rad; y = ARENA / 2 + Math.sin(a) * rad;
+    } else { x = rand(80, ARENA - 80); y = rand(80, ARENA - 80); }
+    if (!freeSpot(x, y, d.r + 6)) continue;
+    let near = false;
+    for (const t of tanks) if (t.alive && (t.x - x) ** 2 + (t.y - y) ** 2 < 300 * 300) { near = true; break; }
+    if (near) continue;
+    squares.push({
+      type, r: d.r, x, y, vx: 0, vy: 0, rot: rand(0, 6.28),
+      rotV: type === 'pent' ? rand(-0.25, 0.25) : rand(-0.5, 0.5),
+      hp: d.hp, maxHp: d.hp, xp: d.xp, dps: d.dps, cost: d.cost, color: d.color,
+      hitT: 0, dead: false, da: rand(0, 6.28), dT: rand(4, 10),
+      ds: type === 'pent' ? rand(2, 5) : rand(5, 12), central,
+    });
+    return true;
+  }
+  return false;
+}
+
+/* --------------------------------------------------------------------- tick */
+function tick(dt) {
+  // tanks
+  for (const t of tanks) {
+    if (!t.alive) {
+      if (t.ai) { t.respawnT -= dt; if (t.respawnT <= 0) t.remove = true; }
+      continue;
+    }
+    const c = t === player ? playerControl(t) : botControl(t, dt);
+    stepTank(t, c, dt);
+  }
+  if (tanks.some(t => t.remove)) {
+    tanks = tanks.filter(t => !t.remove);
+  }
+  while (tanks.filter(t => t.ai).length < BOT_COUNT) spawnBot();
+
+  // bullets
+  for (const b of bullets) {
+    if (b.dead) continue;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.life -= dt;
+    if (b.life <= 0) { b.dead = true; continue; }
+    if (b.x < 0 || b.y < 0 || b.x > ARENA || b.y > ARENA) { killBullet(b); continue; }
+    for (const w of WALLS) if (hitRect(b.x, b.y, b.r * 0.6, w)) { killBullet(b); break; }
+  }
+
+  // squares drift
+  for (const s of squares) {
+    if (s.dead) continue;
+    s.dT -= dt;
+    if (s.dT <= 0) { s.da += rand(-1.5, 1.5); s.dT = rand(4, 10); }
+    if (s.central) { const cx = ARENA / 2 - s.x, cy = ARENA / 2 - s.y; if (cx * cx + cy * cy > 1000 * 1000) s.da = Math.atan2(cy, cx); }
+    s.vx *= Math.pow(0.92, dt * 60); s.vy *= Math.pow(0.92, dt * 60);
+    s.x += (Math.cos(s.da) * s.ds + s.vx) * dt;
+    s.y += (Math.sin(s.da) * s.ds + s.vy) * dt;
+    s.rot += s.rotV * dt;
+    s.hitT = Math.max(0, s.hitT - dt);
+  }
+
+  // bullets vs squares
+  for (const b of bullets) {
+    if (b.dead) continue;
+    for (const s of squares) {
+      if (s.dead) continue;
+      const rr = b.r + s.r;
+      if ((b.x - s.x) ** 2 + (b.y - s.y) ** 2 < rr * rr) {
+        s.hp -= b.dmg; s.hitT = 0.12;
+        s.vx += b.vx * 0.05; s.vy += b.vy * 0.05;
+        b.hp -= s.cost;
+        if (s.hp <= 0) killSquare(s, b.owner);
+        if (b.hp <= 0) { killBullet(b); break; }
+      }
+    }
+  }
+
+  // bullets vs tanks
+  for (const b of bullets) {
+    if (b.dead) continue;
+    for (const t of tanks) {
+      if (!t.alive || t === b.owner) continue;
+      const rr = b.r + t.r;
+      if ((b.x - t.x) ** 2 + (b.y - t.y) ** 2 < rr * rr) {
+        t.vx += b.vx * 0.01; t.vy += b.vy * 0.01;
+        b.hp -= t.bodyCost;
+        hurtTank(t, b.dmg, b.owner, null);
+        if (b.hp <= 0) { killBullet(b); break; }
+      }
+    }
+  }
+
+  // tanks vs squares
+  for (const t of tanks) {
+    if (!t.alive) continue;
+    for (const s of squares) {
+      if (s.dead) continue;
+      const dx = s.x - t.x, dy = s.y - t.y, rr = t.r + s.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
+      const sh = s.type === 'pent' ? 0.35 : 0.65;
+      s.x += nx * ov * sh; s.y += ny * ov * sh;
+      t.x -= nx * ov * (1 - sh); t.y -= ny * ov * (1 - sh);
+      s.vx += nx * ov * 6 * sh; s.vy += ny * ov * 6 * sh;
+      s.hp -= t.bodyDps * dt; s.hitT = 0.1;
+      hurtTank(t, s.dps * dt, null, SHAPE_NAME[s.type]);
+      if (s.hp <= 0) killSquare(s, t);
+      if (!t.alive) break;
+    }
+  }
+
+  // tanks vs tanks
+  for (let i = 0; i < tanks.length; i++) {
+    const a = tanks[i];
+    if (!a.alive) continue;
+    for (let j = i + 1; j < tanks.length; j++) {
+      const b = tanks[j];
+      if (!b.alive || !a.alive) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
+      a.x -= nx * ov * 0.5; a.y -= ny * ov * 0.5;
+      b.x += nx * ov * 0.5; b.y += ny * ov * 0.5;
+      a.vx -= nx * ov * 5; a.vy -= ny * ov * 5;
+      b.vx += nx * ov * 5; b.vy += ny * ov * 5;
+      const da = b.bodyDps * dt, db = a.bodyDps * dt;
+      hurtTank(a, da, b, null);
+      hurtTank(b, db, a, null);
+    }
+  }
+
+  // squares vs squares
+  for (let i = 0; i < squares.length; i++) {
+    const a = squares[i];
+    if (a.dead) continue;
+    for (let j = i + 1; j < squares.length; j++) {
+      const b = squares[j];
+      if (b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
+      a.x -= nx * ov * 0.5; a.y -= ny * ov * 0.5;
+      b.x += nx * ov * 0.5; b.y += ny * ov * 0.5;
+    }
+  }
+
+  // walls and bounds
+  for (const t of tanks) {
+    if (!t.alive) continue;
+    for (const w of WALLS) pushOut(t, t.r, w);
+    bound(t, t.r);
+  }
+  for (const s of squares) {
+    if (s.dead) continue;
+    for (const w of WALLS) pushOut(s, s.r, w);
+    bound(s, s.r);
+  }
+
+  // cleanup
+  bullets = bullets.filter(b => !b.dead);
+  squares = squares.filter(s => !s.dead);
+  for (const f of fx) f.t += dt;
+  fx = fx.filter(f => f.t < f.dur);
+
+  sqTimer -= dt;
+  if (sqTimer <= 0) {
+    const cnt = { sq: 0, tri: 0, pent: 0 };
+    for (const s of squares) cnt[s.type]++;
+    for (const type of ['pent', 'tri', 'sq']) {
+      if (cnt[type] < SHAPES[type].target) { spawnShape(type); break; }
+    }
+    sqTimer = 0.15;
+  }
+}
+
+/* ------------------------------------------------------------------ drawing */
+function rr(x, y, w, h, r) {
+  r = Math.min(r, h / 2, w / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function bar(x, y, w, h, frac, color, pad) {
+  rr(x, y, w, h, h / 2); ctx.fillStyle = '#3d4248'; ctx.fill();
+  if (frac > 0) {
+    const fw = Math.max(h - 2 * pad, (w - 2 * pad) * Math.min(1, frac));
+    rr(x + pad, y + pad, fw, h - 2 * pad, (h - 2 * pad) / 2);
+    ctx.fillStyle = color; ctx.fill();
+  }
+}
+function text(s, x, y, size, align = 'center', fill = '#fff') {
+  ctx.font = `700 ${size}px Ubuntu, "Segoe UI", Arial, sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.2; ctx.strokeStyle = '#2b2f34';
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = fill; ctx.fillText(s, x, y);
+}
+
+function drawTank(o, alpha, sc) {
+  ctx.save();
+  ctx.translate(o.x, o.y); ctx.scale(sc, sc); ctx.globalAlpha = alpha;
+  const r = o.r, bw = r * 0.84, len = r * 1.95 - (o.recoil || 0) * r * 0.25;
+  const hit = o.hitT || 0;
+  const [f, s] = pal(o.color, hit);
+  const [bf, bs] = pal(BARREL_COLOR, hit);
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, r * 0.14);
+  ctx.rotate(o.angle);
+  // barrel with a lighter muzzle band
+  ctx.fillStyle = bf; ctx.strokeStyle = bs;
+  ctx.beginPath(); ctx.rect(0, -bw / 2, len, bw); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fillRect(len - r * 0.3, -bw / 2 + 1, r * 0.3 - 1, bw - 2);
+  // hull
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = f; ctx.strokeStyle = s; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function polyPath(n, R, start, rad) {
+  const pts = [];
+  for (let i = 0; i < n; i++) { const a = start + i * 2 * Math.PI / n; pts.push([Math.cos(a) * R, Math.sin(a) * R]); }
+  ctx.beginPath();
+  ctx.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n];
+    ctx.arcTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, rad);
+  }
+  ctx.closePath();
+}
+
+// squares, triangles and pentagons all share this (rounded corners)
+function drawShape(s, alpha, sc) {
+  ctx.save();
+  ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.scale(sc, sc); ctx.globalAlpha = alpha;
+  const [f, st] = pal(s.color, s.hitT || 0);
+  ctx.fillStyle = f; ctx.strokeStyle = st; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+  if (s.type === 'sq') polyPath(4, 24, -Math.PI / 4, 7);
+  else if (s.type === 'tri') polyPath(3, 28, -Math.PI / 2, 7);
+  else polyPath(5, 42, -Math.PI / 2, 9);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawBullet(x, y, r, color, alpha, sc) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  const [f, s] = pal(color, 0);
+  ctx.beginPath(); ctx.arc(x, y, r * sc, 0, Math.PI * 2);
+  ctx.fillStyle = f; ctx.strokeStyle = s; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawWorld() {
+  // walls fill the whole screen, the floor is laid on top
+  ctx.fillStyle = WALL_FILL; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(cam.s, cam.s); ctx.translate(-cam.x, -cam.y);
+
+  ctx.fillStyle = FLOOR; ctx.fillRect(0, 0, ARENA, ARENA);
+
+  // translucent white grid
+  const hw = W / 2 / cam.s, hh = H / 2 / cam.s;
+  const x0 = Math.max(0, cam.x - hw), x1 = Math.min(ARENA, cam.x + hw);
+  const y0 = Math.max(0, cam.y - hh), y1 = Math.min(ARENA, cam.y + hh);
+  ctx.beginPath();
+  for (let x = Math.ceil(x0 / GRID) * GRID; x <= x1; x += GRID) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+  for (let y = Math.ceil(y0 / GRID) * GRID; y <= y1; y += GRID) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.25 / cam.s; ctx.stroke();
+
+  // arena edge + wall blocks
+  ctx.lineJoin = 'round'; ctx.strokeStyle = WALL_LINE; ctx.lineWidth = 6;
+  ctx.strokeRect(0, 0, ARENA, ARENA);
+  ctx.fillStyle = WALL_FILL; ctx.lineWidth = 5;
+  for (const w of WALLS) {
+    if (w.x > cam.x + hw || w.x + w.w < cam.x - hw || w.y > cam.y + hh || w.y + w.h < cam.y - hh) continue;
+    ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeRect(w.x, w.y, w.w, w.h);
+  }
+
+  // squares
+  for (const s of squares) {
+    if (s.x < cam.x - hw - 60 || s.x > cam.x + hw + 60 || s.y < cam.y - hh - 60 || s.y > cam.y + hh + 60) continue;
+    drawShape(s, 1, 1);
+    if (s.hp < s.maxHp) {
+      bar(s.x - s.r, s.y + s.r + 14, s.r * 2, 7, s.hp / s.maxHp, HEAL_COLOR, 1.5);
+    }
+  }
+
+  // bullets (fade and swell as they expire)
+  for (const b of bullets) {
+    const a = Math.min(1, b.life / 0.3);
+    drawBullet(b.x, b.y, b.r, b.color, a, 1 + (1 - a) * 0.35);
+  }
+
+  // tanks
+  for (const t of tanks) if (t.alive) drawTank(t, 1, 1);
+  for (const t of tanks) {
+    if (!t.alive) continue;
+    text(t.name, t.x, t.y - t.r - 16, t.r * 0.5 + 7);
+    if (t.hp < t.maxHp) bar(t.x - t.r * 0.9, t.y + t.r + 14, t.r * 1.8, 7, t.hp / t.maxHp, HEAL_COLOR, 1.5);
+  }
+
+  // pop effects
+  for (const f of fx) {
+    const p = f.t / f.dur, a = 1 - p;
+    if (f.k === 'bullet') drawBullet(f.x, f.y, f.r, f.color, a, 1 + p * 0.7);
+    else if (f.k === 'square') drawShape({ type: f.type, color: f.color, x: f.x, y: f.y, rot: f.rot, hitT: 0 }, a, 1 + p * 0.5);
+    else drawTank({ x: f.x, y: f.y, r: f.r, angle: f.angle, color: f.color, hitT: 0, recoil: 0 }, a, 1 + p * 0.6);
+  }
+  ctx.restore();
+}
+
+function drawHUD() {
+  const u = ui, t = player;
+
+  // leaderboard
+  const board = tanks.filter(x => x.alive).sort((a, b) => b.totalXp - a.totalXp).slice(0, 7);
+  const lw = 230 * u, lx = W - 16 * u - lw;
+  let ly = 24 * u;
+  text('Top Tanks', lx + lw / 2, ly, 22 * u);
+  ly += 20 * u;
+  const top = Math.max(1, board[0] ? board[0].totalXp : 1);
+  board.forEach((b, i) => {
+    const y = ly + i * 21 * u, h = 17 * u;
+    bar(lx, y, lw, h, Math.max(0.05, b.totalXp / top), b.color, 2 * u);
+    text(`${b.name} - ${fmt(b.totalXp)}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
+  });
+
+  if (!t || !t.alive) { uiRows.length = 0; return; }
+
+  // minimap
+  const ms = 130 * u, mx0 = W - 16 * u - ms, my0 = H - 16 * u - ms;
+  ctx.save();
+  rr(mx0, my0, ms, ms, 5 * u); ctx.fillStyle = 'rgba(213,216,220,0.88)'; ctx.fill();
+  ctx.lineWidth = 3 * u; ctx.strokeStyle = WALL_LINE; ctx.stroke();
+  ctx.fillStyle = WALL_FILL;
+  for (const w of WALLS) ctx.fillRect(mx0 + w.x / ARENA * ms, my0 + w.y / ARENA * ms, Math.max(2, w.w / ARENA * ms), Math.max(2, w.h / ARENA * ms));
+  ctx.translate(mx0 + t.x / ARENA * ms, my0 + t.y / ARENA * ms); ctx.rotate(t.angle);
+  ctx.beginPath(); ctx.moveTo(7 * u, 0); ctx.lineTo(-5 * u, -5 * u); ctx.lineTo(-5 * u, 5 * u); ctx.closePath();
+  ctx.fillStyle = t.color; ctx.strokeStyle = '#2b2f34'; ctx.lineWidth = 2 * u; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // upgrade panel (bottom left)
+  const rowH = 22 * u, gap = 5 * u, rw = 235 * u, x0 = 16 * u, n = STATS.length;
+  const top0 = H - 16 * u - (rowH * n + gap * (n - 1));
+  text('Stats' + (t.points > 0 ? `  x${t.points}` : ''), x0 + 4 * u, top0 - 14 * u, 15 * u, 'left', t.points > 0 ? '#ffe66d' : '#fff');
+  uiRows.length = 0;
+  STATS.forEach((s, i) => {
+    const ry = top0 + i * (rowH + gap);
+    uiRows.push({ x: x0, y: ry, w: rw + 34 * u, h: rowH, i });
+    rr(x0, ry, rw, rowH, rowH / 2); ctx.fillStyle = 'rgba(61,66,72,0.88)'; ctx.fill();
+    const seg = (rw - 12 * u) / MAX_STAT;
+    for (let k = 0; k < MAX_STAT; k++) {
+      const sx = x0 + 6 * u + k * seg + 1.5 * u, sw = seg - 3 * u;
+      rr(sx, ry + 4 * u, sw, rowH - 8 * u, (rowH - 8 * u) / 2);
+      ctx.fillStyle = k < t.st[s.key] ? s.color : 'rgba(255,255,255,0.13)'; ctx.fill();
+    }
+    text(s.name, x0 + 13 * u, ry + rowH / 2 + 1, 12.5 * u, 'left');
+    text(`[${i + 1}]`, x0 + rw - 12 * u, ry + rowH / 2 + 1, 11.5 * u, 'right');
+    if (t.points > 0 && t.st[s.key] < MAX_STAT) {
+      const bx = x0 + rw + 17 * u, by = ry + rowH / 2;
+      ctx.beginPath(); ctx.arc(bx, by, 10 * u, 0, Math.PI * 2);
+      ctx.fillStyle = s.color; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#2b2f34'; ctx.stroke();
+      text('+', bx, by + 1, 16 * u);
+    }
+  });
+
+  // level + health, bottom centre
+  const cx = W / 2;
+  const hbW = 300 * u, hbH = 14 * u, hbY = H - 10 * u - hbH;
+  const xbW = 390 * u, xbH = 22 * u, xbY = hbY - 7 * u - xbH;
+  const cost = costFor(t.level);
+  const label = t.level >= MAX_LEVEL
+    ? `Lvl ${t.level} Tank  -  MAX LEVEL`
+    : `Lvl ${t.level} Tank  -  ${cost - t.xp} xp to level ${t.level + 1}`;
+  text(t.name, cx, xbY - 17 * u, 24 * u);
+  bar(cx - xbW / 2, xbY, xbW, xbH, t.level >= MAX_LEVEL ? 1 : t.xp / cost, '#ffe66d', 3 * u);
+  text(label, cx, xbY + xbH / 2 + 1, 13.5 * u);
+  bar(cx - hbW / 2, hbY, hbW, hbH, t.hp / t.maxHp, HEAL_COLOR, 2.5 * u);
+
+  if (autoFire) text('Auto-fire on', cx, 36 * u, 20 * u);
+  if (autoSpin) text('Auto-rotate on', cx, (autoFire ? 62 : 36) * u, 20 * u);
+}
+
+function render(dt) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // camera target
+  let f = null;
+  if (player && player.alive) f = player;
+  else if (!player) f = tanks.find(t => t.alive) || null;
+  const lvl = f ? f.level : (player ? player.level : 1);
+  const ts = Math.min(W / 16, H / 9) / (112 * Math.pow(1.01, (lvl - 1) / 2));
+  if (!cam.s) cam.s = ts;
+  cam.s += (ts - cam.s) * (1 - Math.exp(-4 * dt));
+  if (f) {
+    const k = 1 - Math.exp(-10 * dt);
+    cam.x += (f.x - cam.x) * k; cam.y += (f.y - cam.y) * k;
+  }
+
+  drawWorld();
+  drawHUD();
+
+  // white ring instead of the system cursor
+  const playing = player && player.alive;
+  canvas.style.cursor = playing ? 'none' : 'default';
+  if (playing && !autoSpin) {
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 11 * ui, 0, Math.PI * 2);
+    ctx.lineWidth = 5 * ui; ctx.strokeStyle = 'rgba(43,47,52,0.28)'; ctx.stroke();
+    ctx.lineWidth = 2.5 * ui; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+  }
+}
+
+/* -------------------------------------------------------------------- input */
+const menuEl = document.getElementById('menu');
+const deadEl = document.getElementById('dead');
+const nameEl = document.getElementById('name');
+
+try { nameEl.value = localStorage.getItem('tankioName') || ''; } catch (e) { /* storage unavailable */ }
+
+function startPlay() {
+  const nm = (nameEl.value.trim() || 'unnamed').slice(0, 15);
+  try { localStorage.setItem('tankioName', nm); } catch (e) { /* ignore */ }
+  tanks = tanks.filter(t => t !== player);
+  player = makeTank(nm, PLAYER_COLOR, false);
+  tanks.push(player);
+  cam.x = player.x; cam.y = player.y;
+  autoFire = false; autoSpin = false;
+  menuEl.style.display = 'none';
+  deadEl.style.display = 'none';
+  nameEl.blur();
+}
+
+function showDeath(by) {
+  document.getElementById('deadMsg').textContent = `You were destroyed by ${by}`;
+  document.getElementById('deadStats').textContent = `Level ${player.level}  -  Score ${fmt(player.totalXp)}`;
+  deadEl.style.display = 'flex';
+}
+
+document.getElementById('play').addEventListener('click', startPlay);
+nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') startPlay(); });
+document.getElementById('cont').addEventListener('click', () => {
+  deadEl.style.display = 'none';
+  menuEl.style.display = 'flex';
+  nameEl.focus();
+});
+
+const KEYMAP = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space',
+};
+window.addEventListener('keydown', e => {
+  if (document.activeElement === nameEl) return;
+  const k = KEYMAP[e.code];
+  if (k) { keys[k] = true; e.preventDefault(); }
+  if (e.repeat) return;
+  if (e.code === 'KeyE') autoFire = !autoFire;
+  if (e.code === 'KeyR') autoSpin = !autoSpin;
+  if (player && player.alive && /^Digit[1-8]$/.test(e.code)) upgrade(player, +e.code.slice(5) - 1);
+});
+window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
+
+canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (player && player.alive && player.points > 0) {
+    for (const r of uiRows) {
+      if (mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h) { upgrade(player, r.i); return; }
+    }
+  }
+  mouse.down = true;
+});
+window.addEventListener('mouseup', () => { mouse.down = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* --------------------------------------------------------------------- loop */
+for (const type in SHAPES) for (let i = 0; i < SHAPES[type].target; i++) spawnShape(type);
+for (let i = 0; i < BOT_COUNT; i++) spawnBot();
+
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now; acc += dt;
+  let n = 0;
+  while (acc >= STEP && n < 6) { tick(STEP); acc -= STEP; n++; }
+  if (n >= 6) acc = 0;
+  render(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
