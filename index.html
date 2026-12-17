@@ -61,7 +61,7 @@
       <input id="name" maxlength="15" placeholder="Enter your name" autocomplete="off" spellcheck="false" aria-label="Your name">
       <button id="play">Play</button>
     </div>
-    <p class="hint">Move with WASD or the arrow keys. Aim with the mouse, hold click or Space to fire, E toggles auto-fire, R toggles auto-rotate. Spend upgrade points with 1–8 or by clicking the stat bars.</p>
+    <p class="hint">Move with WASD or the arrow keys. Aim with the mouse, hold click or Space to fire, E toggles auto-fire, R toggles auto-rotate. Spend upgrade points with 1–8 or by clicking the stat bars. Reach level 15 to evolve.</p>
   </div>
 </div>
 
@@ -84,21 +84,23 @@ const STEP = 1 / 60;
 const BOT_COUNT = 10;
 const BULLET_LIFE = 2.0;
 // Shapes you can shoot. hp is measured against a base bullet (7 damage):
-// square = 2 hits, triangle = 7, pentagon = 15, hexagon = 29. xp is what each is worth.
+// square = 2 hits, triangle = 7, pentagon = 19, hexagon = 43. xp is what each is worth.
 // home = how likely it is to spawn near the centre of the map, and within what radius.
 const SHAPES = {
   sq:   { r: 20, hp: 10,  xp: 1,  dps: 8,  cost: 2, color: '#fff3a0', target: 330 },
   tri:  { r: 23, hp: 49,  xp: 3,  dps: 12, cost: 3, color: '#ff6b6b', target: 70 },
-  pent: { r: 37, hp: 100, xp: 12, dps: 18, cost: 5, color: '#a97cf2', target: 26, home: { chance: 0.85, radius: 1100 } },
-  hex:  { r: 50, hp: 200, xp: 30, dps: 26, cost: 8, color: '#6fe3c1', target: 8,  home: { chance: 0.95, radius: 450 } },
+  pent: { r: 37, hp: 130, xp: 12, dps: 18, cost: 5, color: '#a97cf2', target: 26, home: { chance: 0.85, radius: 1100 } },
+  hex:  { r: 50, hp: 300, xp: 30, dps: 26, cost: 8, color: '#6fe3c1', target: 8,  home: { chance: 0.95, radius: 450 } },
 };
 const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon' };
-const MAX_LEVEL = 45, MAX_STAT = 7;
+const MAX_LEVEL = 60, MAX_STAT = 7, EVOLVE_LEVEL = 15;
 
 // XP (1 per square) needed to go from level N to N+1 (index 0 = level 1). Edit freely.
 const LEVEL_COST = [3, 5, 7, 10, 14, 18, 23, 28];
 const costFor = L => (L - 1 < LEVEL_COST.length ? LEVEL_COST[L - 1] : 28 + (L - 8) * 5);
-const givesPoint = L => L <= 28 || (L <= 45 && L % 3 === 0);
+// Levels 2-36 each give one stat point = 35 points, enough to max 5 of the 8 stats.
+// You keep levelling after that, you just stop earning points.
+const givesPoint = L => L <= 36;
 
 const FLOOR = '#d5d8dc';
 const WALL_FILL = '#9a9ea3';
@@ -112,14 +114,34 @@ const NAMES = ['Bolt','Nova','Pixel','Rusty','Tanker','Zap','Mochi','Blitz','Ech
 
 const STATS = [
   { key: 'regen',   name: 'Health Regen',  color: '#f4554f' },
-  { key: 'maxHp',   name: 'Tank Health',   color: '#ff9a3c' },
+  { key: 'maxHp',   name: 'Max Health',   color: '#ff9a3c' },
   { key: 'body',    name: 'Body Damage',   color: '#ffd84a' },
   { key: 'bSpeed',  name: 'Bullet Speed',  color: '#5ddc6b' },
-  { key: 'bHealth', name: 'Bullet Health', color: '#3fd0d4' },
+  { key: 'bHealth', name: 'Bullet Penetration', color: '#3fd0d4' },
   { key: 'bDmg',    name: 'Bullet Damage', color: '#4a8cff' },
   { key: 'reload',  name: 'Reload',        color: '#a76bf0' },
-  { key: 'speed',   name: 'Movespeed',     color: '#ef73b8' },
+  { key: 'speed',   name: 'Movement Speed',     color: '#ef73b8' },
 ];
+// Evolutions. Multipliers apply on top of your stat upgrades. Values were tuned with 1v1 duel
+// simulations (equal level and stats) so each class lands near a 50% win rate against the others.
+// guns: off = sideways offset, w0/w1 = width at base/tip (machine gun is a trapezium), len = length,
+// ang = direction relative to the tank, dmg = damage multiplier for that barrel, br = bullet size (x tank radius).
+const G = o => Object.assign({ off: 0, ang: 0, dmg: 1, br: 0.42, w0: 0.84, w1: 0.84, len: 1.95 }, o);
+const CL = o => Object.assign({ fireRate: 1, dmg: 1, bSpeed: 1, body: 1, speed: 1, decay: 1, spread: 0, cr: 1, hpMul: 1, armor: 1, pattern: 'all', spikes: 0, guns: [], blurb: '' }, o);
+const CLASSES = {
+  basic:    CL({ name: 'Tank', guns: [G({})] }),
+  double:   CL({ name: 'Twin', fireRate: 1.3, dmg: 0.74, pattern: 'alt', blurb: 'Twin guns fire in turn, faster',
+                  guns: [G({ off: -0.4, w0: 0.62, w1: 0.62, br: 0.3 }), G({ off: 0.4, w0: 0.62, w1: 0.62, br: 0.3 })] }),
+  machine:  CL({ name: 'Machine Gun', fireRate: 1.4, dmg: 0.8, decay: 1.2, spread: 0.2, blurb: 'Rapid spray, weak bullets',
+                  guns: [G({ w0: 0.5, w1: 1.05, len: 1.85, br: 0.38 })] }),
+  scout:    CL({ name: 'Sniper', fireRate: 0.7, dmg: 1.3, bSpeed: 1.0, blurb: 'Slow, hard, fast bullets',
+                  guns: [G({ w0: 0.55, w1: 0.55, len: 2.6, br: 0.28 })] }),
+  shredder: CL({ name: 'Shredder', body: 1.3, speed: 1.1, cr: 1.3, hpMul: 1.12, spikes: 6, blurb: 'No gun. Spikes hurt' }),
+  flank:    CL({ name: 'Flank Guard', blurb: 'Back gun fires with the front',
+                  guns: [G({}), G({ ang: Math.PI, w0: 0.62, w1: 0.62, len: 1.6, br: 0.32, dmg: 0.8 })] }),
+};
+const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank'];
+
 const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpeed: 1.5, regen: 1, body: 1 };
 
 // Wall blocks, built from the arena size so the layout scales with the map.
@@ -203,6 +225,8 @@ const cam = { x: ARENA / 2, y: ARENA / 2, s: 0 };
 const keys = {};
 const mouse = { x: 0, y: 0, down: false };
 const uiRows = [];
+const evoRows = [];
+let statSlide = 0;
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -231,15 +255,24 @@ function randomFreePos(r, avoid = 0) {
 function recalc(t) {
   const old = t.maxHp, s = t.st;
   t.r = 25 * Math.pow(1.01, t.level - 1);
-  t.maxHp = 35 + 2 * (t.level - 1) + 20 * s.maxHp;
+  t.maxHp = (35 + 2 * (t.level - 1) + 20 * s.maxHp) * CLASSES[t.cls].hpMul;
   if (old > 0) t.hp *= t.maxHp / old;
   t.reloadTime = 0.6 * Math.pow(0.9, s.reload);
-  t.bulletSpeed = 600 + 85 * s.bSpeed;
+  t.bulletSpeed = 600 + 85 * 0.75 * s.bSpeed;   // bullet speed stat is 0.75x as strong
   t.bulletDmg = 7 * (1 + 0.3 * s.bDmg);
   t.bulletHp = 2 + 2 * s.bHealth;
   t.bodyDps = 20 * (1 + 0.4 * s.body);
   t.bodyCost = 3 + s.body;
   t.maxSpeed = 300 * (1 + 0.07 * s.speed) * Math.pow(0.992, t.level - 1);
+  const C = CLASSES[t.cls];
+  t.cr = t.r * C.cr;
+  t.reloadTime /= C.fireRate;
+  t.bulletSpeed *= C.bSpeed;
+  t.bulletDmg *= C.dmg;
+  t.bodyDps *= C.body;
+  t.maxSpeed *= C.speed;
+  t.bulletLife = BULLET_LIFE / C.decay;
+  t.spread = C.spread;
 }
 
 function makeTank(name, color, bot) {
@@ -247,8 +280,8 @@ function makeTank(name, color, bot) {
     name, color, x: 0, y: 0, vx: 0, vy: 0, angle: rand(0, 6.28),
     level: 1, xp: 0, totalXp: 0, points: 0,
     st: { regen: 0, maxHp: 0, body: 0, bSpeed: 0, bHealth: 0, bDmg: 0, reload: 0, speed: 0 },
-    hp: 0, maxHp: 0, r: 25, hitT: 0, recoil: 0, reloadT: 0, dmgT: 99, alive: true,
-    ai: bot ? { mode: 'wander', persona: 'aggressive', timer: 0, target: null, strafe: 1, strafeT: 0, wx: 0, wy: 0, stuckT: 0, cx: 0, cy: 0, campT: 0 } : null,
+    hp: 0, maxHp: 0, r: 25, hitT: 0, recoils: [0], cls: 'basic', altIdx: 0, spin: 0, cr: 25, reloadT: 0, dmgT: 99, alive: true,
+    ai: bot ? { mode: 'wander', persona: 'aggressive', timer: 0, target: null, strafe: 1, strafeT: 0, wx: 0, wy: 0, stuckT: 0, cx: 0, cy: 0, campT: 0, skill: 0.8, leadK: 0.8, los: true, losT: 0 } : null,
     respawnT: 0, remove: false, kills: 0,
   };
   recalc(t);
@@ -280,6 +313,8 @@ function spawnBot() {
   const freeC = COLORS.filter(c => (useC[c] || 0) === minC);
   const t = makeTank(name, pick(freeC), true);
   t.ai.persona = pick(PERSONAS);
+  t.ai.skill = Math.random();                         // every bot aims differently well
+  t.ai.leadK = t.ai.skill < 0.3 ? 0 : t.ai.skill;     // the worst ones don't lead moving targets at all
   tanks.push(t);
 }
 
@@ -296,15 +331,18 @@ function addXp(t, amount) {
   if (t.level >= MAX_LEVEL) t.xp = 0;
 }
 
-// Killing a tank steals half of its levels (rounded down).
-function gainLevels(t, n) {
-  for (let i = 0; i < n && t.level < MAX_LEVEL; i++) {
-    t.totalXp += costFor(t.level);
-    t.level++;
-    if (givesPoint(t.level)) t.points++;
-  }
-  if (t.level >= MAX_LEVEL) t.xp = 0;
+function evolve(t, cls) {
+  if (!CLASSES[cls] || t.cls !== 'basic') return;
+  t.cls = cls;
+  t.recoils = CLASSES[cls].guns.map(() => 0);
+  t.altIdx = 0;
   recalc(t);
+}
+
+function botEvolve(t) {
+  const cls = pick(EVOLUTIONS);
+  evolve(t, cls);
+  if (cls === 'shredder') t.ai.persona = 'aggressive';   // a gunless tank has to get close
 }
 
 function upgrade(t, i) {
@@ -328,16 +366,23 @@ function botUpgrade(t) {
 }
 
 function shoot(t) {
-  const c = Math.cos(t.angle), s = Math.sin(t.angle);
-  const len = t.r * 1.95;
-  bullets.push({
-    x: t.x + c * len, y: t.y + s * len,
-    vx: c * t.bulletSpeed, vy: s * t.bulletSpeed,
-    r: t.r * 0.42, dmg: t.bulletDmg, hp: t.bulletHp,
-    owner: t, color: t.color, life: BULLET_LIFE, dead: false,
-  });
-  t.recoil = 1;
-  t.vx -= c * 55; t.vy -= s * 55;
+  const C = CLASSES[t.cls];
+  if (!C.guns.length) return;
+  const list = C.pattern === 'alt' ? [t.altIdx++ % C.guns.length] : C.guns.map((_, i) => i);
+  for (const i of list) {
+    const g = C.guns[i], a = t.angle + g.ang;
+    const c = Math.cos(a), sn = Math.sin(a), len = t.r * g.len, lat = t.r * g.off;
+    const sa = a + (t.spread ? rand(-t.spread, t.spread) : 0);
+    bullets.push({
+      x: t.x + c * len - sn * lat, y: t.y + sn * len + c * lat,
+      vx: Math.cos(sa) * t.bulletSpeed, vy: Math.sin(sa) * t.bulletSpeed,
+      r: t.r * g.br, dmg: t.bulletDmg * g.dmg, hp: t.bulletHp,
+      owner: t, color: t.color, life: t.bulletLife, dead: false,
+    });
+    t.recoils[i] = 1;
+    const kick = 55 * (g.br / 0.42);
+    t.vx -= c * kick; t.vy -= sn * kick;
+  }
 }
 
 function stepTank(t, c, dt) {
@@ -346,7 +391,8 @@ function stepTank(t, c, dt) {
   t.vy += (c.my * t.maxSpeed - t.vy) * k;
   t.x += t.vx * dt; t.y += t.vy * dt;
   t.hitT = Math.max(0, t.hitT - dt);
-  t.recoil = Math.max(0, t.recoil - dt * 7);
+  for (let i = 0; i < t.recoils.length; i++) t.recoils[i] = Math.max(0, t.recoils[i] - dt * 7);
+  if (CLASSES[t.cls].spikes) t.spin += dt * 2.4;
   t.reloadT = Math.max(0, t.reloadT - dt);
   t.dmgT += dt;
   if (c.fire && t.reloadT <= 0) { shoot(t); t.reloadT = t.reloadTime * (t.ai ? 1.4 : 1); }
@@ -364,11 +410,10 @@ function hurtTank(t, amt, src, srcName) {
 
 function killTank(t, killer, srcName) {
   t.alive = false; t.hp = 0;
-  fx.push({ k: 'tank', x: t.x, y: t.y, r: t.r, angle: t.angle, color: t.color, t: 0, dur: 0.4 });
+  fx.push({ k: 'tank', x: t.x, y: t.y, r: t.r, angle: t.angle, color: t.color, cls: t.cls, spin: t.spin, t: 0, dur: 0.4 });
   if (killer && killer.alive) {
     killer.kills++;
-    const n = Math.floor(t.level / 2);
-    if (n > 0) gainLevels(killer, n); else addXp(killer, 3);
+    addXp(killer, Math.max(3, Math.floor(t.totalXp * 0.5)));   // half the victim's XP
   }
   if (t.ai) t.respawnT = 3;
   if (t === player) showDeath(killer ? killer.name : (srcName || 'a square'));
@@ -402,19 +447,46 @@ function pickCamp(t) {
   ai.cx = t.x; ai.cy = t.y; ai.campT = 10;
 }
 
+// Is there a wall between two points?
+function lineBlocked(x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, n = Math.ceil(Math.hypot(dx, dy) / 25);
+  for (let i = 1; i < n; i++) {
+    const x = x1 + dx * i / n, y = y1 + dy * i / n;
+    for (const w of WALLS) if (x >= w.x - 6 && x <= w.x + w.w + 6 && y >= w.y - 6 && y <= w.y + w.h + 6) return true;
+  }
+  return false;
+}
+
+// Nearest shape we can actually see (checks the 5 closest, falls back to the nearest).
+function pickShape(t, maxD2, ok) {
+  const near = [];
+  for (const s of squares) {
+    if (!ok(s)) continue;
+    const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
+    if (d >= maxD2) continue;
+    if (near.length < 5 || d < near[near.length - 1].d) {
+      near.push({ s, d }); near.sort((p, q) => p.d - q.d);
+      if (near.length > 5) near.pop();
+    }
+  }
+  for (const c of near) if (!lineBlocked(t.x, t.y, c.s.x, c.s.y)) return c.s;
+  return near.length ? near[0].s : null;
+}
+
 function botThink(t) {
   const ai = t.ai, P = PERSONA[ai.persona];
   ai.timer = rand(0.3, 0.6);
-  ai.aimErr = rand(-0.1, 0.1);
+  ai.aimErr = rand(-1, 1) * (0.04 + (1 - ai.skill) * 0.14);
 
   // The higher an enemy's level is above ours, the further away we notice (and run from) it.
-  const base = ai.persona === 'camper' ? 800 : 700;
+  // bots only notice tanks about as far as you can see on screen
+  const base = ai.persona === 'camper' ? 550 : 500;
   let best = null, bs = 1e9;
   for (const o of tanks) {
     if (o === t || !o.alive) continue;
     const d = Math.hypot(o.x - t.x, o.y - t.y);
     const scary = Math.max(0, o.level - t.level - P.fleeLvl);
-    const range = Math.min(1500, base + scary * 45);
+    const range = Math.min(base + 150, base + scary * 25);
     if (d < range && d / range < bs) { bs = d / range; best = o; }
   }
   const hpf = t.hp / t.maxHp;
@@ -426,24 +498,14 @@ function botThink(t) {
     ai.campT -= ai.timer;
     if (ai.campT <= 0) pickCamp(t);
     if (best) { ai.target = best; ai.mode = scared ? 'flee' : 'hold'; return; }
-    let sq = null, sd = 520 * 520;
-    for (const s of squares) {
-      if (!okShape(s)) continue;
-      const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
-      if (d < sd) { sd = d; sq = s; }
-    }
+    const sq = pickShape(t, 520 * 520, okShape);
     if (sq) { ai.target = sq; ai.mode = 'hold'; return; }
     ai.mode = 'camp';
     return;
   }
 
   if (best) { ai.target = best; ai.mode = scared ? 'flee' : 'fight'; return; }
-  let sq = null, sd = 1800 * 1800;
-  for (const s of squares) {
-    if (!okShape(s)) continue;
-    const d = (s.x - t.x) ** 2 + (s.y - t.y) ** 2;
-    if (d < sd) { sd = d; sq = s; }
-  }
+  const sq = pickShape(t, 1800 * 1800, okShape);
   if (sq) { ai.target = sq; ai.mode = 'farm'; return; }
   if (Math.hypot(ai.wx - t.x, ai.wy - t.y) < 150) {
     const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y;
@@ -486,6 +548,7 @@ function steer(t, mx, my, goal) {
 function botControl(t, dt) {
   const ai = t.ai, P = PERSONA[ai.persona];
   if (t.points > 0) botUpgrade(t);
+  if (t.level >= EVOLVE_LEVEL && t.cls === 'basic') botEvolve(t);
   let o = ai.target;
   if (ai.mode !== 'wander' && ai.mode !== 'camp' && !(o && !o.dead && o.alive !== false)) ai.timer = 0;
   ai.timer -= dt;
@@ -496,17 +559,23 @@ function botControl(t, dt) {
   o = ai.target;
   let mx = 0, my = 0, tx = null, ty = null, maxRange = 0, dist = 1e9, goal = 240;
   const valid = o && !o.dead && o.alive !== false;
+  ai.losT -= dt;
+  if (ai.losT <= 0) {            // don't shoot through walls
+    ai.losT = 0.12;
+    ai.los = !(valid && ai.mode !== 'wander' && ai.mode !== 'camp') || !lineBlocked(t.x, t.y, o.x, o.y);
+  }
 
   if (valid && ai.mode !== 'wander' && ai.mode !== 'camp') {
     const dx = o.x - t.x, dy = o.y - t.y, d = Math.hypot(dx, dy) || 1;
     dist = d;
-    const lead = d / t.bulletSpeed;
+    const lead = (d / t.bulletSpeed) * ai.leadK;
     tx = o.x + (o.vx || 0) * lead; ty = o.y + (o.vy || 0) * lead;
     const nx = dx / d, ny = dy / d;
     if (ai.mode === 'fight') {
       if (d > P.far) { mx = nx; my = ny; } else if (d < P.near) { mx = -nx; my = -ny; }
       mx += -ny * ai.strafe * 0.6; my += nx * ai.strafe * 0.6;
       maxRange = P.range;
+      if (t.cls === 'shredder') { mx = nx; my = ny; }   // ram it
     } else if (ai.mode === 'flee') {
       mx = -nx - ny * ai.strafe * 0.4; my = -ny + nx * ai.strafe * 0.4;
       maxRange = 600;
@@ -517,6 +586,7 @@ function botControl(t, dt) {
     } else {
       if (d > 240) { mx = nx; my = ny; goal = d - 60; } else { mx = -ny * ai.strafe * 0.3; my = nx * ai.strafe * 0.3; }
       maxRange = 620;
+      if (t.cls === 'shredder') { mx = nx; my = ny; goal = d; }
     }
   } else {
     const camping = ai.mode === 'camp';
@@ -534,14 +604,15 @@ function botControl(t, dt) {
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
 
+  if (t.cls === 'shredder') maxRange = 0;
   let fire = false;
   if (tx !== null) {
     const farming = ai.mode === 'farm';
-    const des = Math.atan2(ty - t.y, tx - t.x) + (farming ? ai.aimErr : 0);
+    const des = Math.atan2(ty - t.y, tx - t.x) + ai.aimErr + (t.cls === 'flank' && ai.mode === 'flee' ? Math.PI : 0);
     const rate = farming ? 2.2 : (ai.mode === 'hold' ? 3.5 : (ai.mode === 'wander' || ai.mode === 'camp') ? 3 : 5);
     const diff = angDiff(des, t.angle), mt = rate * dt;
     t.angle += clamp(diff, -mt, mt);
-    if (maxRange && Math.abs(angDiff(des, t.angle)) < (farming ? 0.1 : 0.2) && dist < maxRange) fire = true;
+    if (maxRange && Math.abs(angDiff(des, t.angle)) < (farming ? 0.1 : 0.2) && dist < maxRange && ai.los) fire = true;
   }
 
   const sp = Math.hypot(t.vx, t.vy);
@@ -658,7 +729,7 @@ function tick(dt) {
       if ((b.x - t.x) ** 2 + (b.y - t.y) ** 2 < rr * rr) {
         t.vx += b.vx * 0.01; t.vy += b.vy * 0.01;
         b.hp -= t.bodyCost;
-        hurtTank(t, b.dmg, b.owner, null);
+        hurtTank(t, b.dmg * CLASSES[t.cls].armor, b.owner, null);
         if (b.hp <= 0) { killBullet(b); break; }
       }
     }
@@ -669,7 +740,7 @@ function tick(dt) {
     if (!t.alive) continue;
     for (const s of squares) {
       if (s.dead) continue;
-      const dx = s.x - t.x, dy = s.y - t.y, rr = t.r + s.r;
+      const dx = s.x - t.x, dy = s.y - t.y, rr = t.cr + s.r;
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
@@ -691,7 +762,7 @@ function tick(dt) {
     for (let j = i + 1; j < tanks.length; j++) {
       const b = tanks[j];
       if (!b.alive || !a.alive) continue;
-      const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+      const dx = b.x - a.x, dy = b.y - a.y, rr = a.cr + b.cr;
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
@@ -790,17 +861,39 @@ function text(s, x, y, size, align = 'center', fill = '#fff') {
 function drawTank(o, alpha, sc) {
   ctx.save();
   ctx.translate(o.x, o.y); ctx.scale(sc, sc); ctx.globalAlpha = alpha;
-  const r = o.r, bw = r * 0.84, len = r * 1.95 - (o.recoil || 0) * r * 0.25;
-  const hit = o.hitT || 0;
+  const r = o.r, C = CLASSES[o.cls || 'basic'], hit = o.hitT || 0;
   const [f, s] = pal(o.color, hit);
   const [bf, bs] = pal(BARREL_COLOR, hit);
   ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, r * 0.14);
+
+  // shredder: spinning spikes sit behind the hull
+  if (C.spikes) {
+    ctx.save(); ctx.rotate(o.spin || 0);
+    ctx.fillStyle = bf; ctx.strokeStyle = bs;
+    for (let i = 0; i < C.spikes; i++) {
+      ctx.save(); ctx.rotate(i * 2 * Math.PI / C.spikes);
+      ctx.beginPath(); ctx.moveTo(r * 0.8, -r * 0.44); ctx.lineTo(r * C.cr, 0); ctx.lineTo(r * 0.8, r * 0.44); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   ctx.rotate(o.angle);
-  // barrel with a lighter muzzle band
-  ctx.fillStyle = bf; ctx.strokeStyle = bs;
-  ctx.beginPath(); ctx.rect(0, -bw / 2, len, bw); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  ctx.fillRect(len - r * 0.3, -bw / 2 + 1, r * 0.3 - 1, bw - 2);
+  C.guns.forEach((g, i) => {
+    const len = r * g.len - ((o.recoils && o.recoils[i]) || 0) * r * 0.25;
+    const w0 = r * g.w0, w1 = r * g.w1;
+    ctx.save(); ctx.rotate(g.ang); ctx.translate(0, g.off * r);
+    ctx.fillStyle = bf; ctx.strokeStyle = bs;
+    ctx.beginPath(); ctx.moveTo(0, -w0 / 2); ctx.lineTo(len, -w1 / 2); ctx.lineTo(len, w1 / 2); ctx.lineTo(0, w0 / 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // lighter muzzle band
+    const bx = len - r * 0.3, bw = w0 + (w1 - w0) * (bx / len);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath(); ctx.moveTo(bx, -bw / 2 + 1); ctx.lineTo(len - 1, -w1 / 2 + 1); ctx.lineTo(len - 1, w1 / 2 - 1); ctx.lineTo(bx, bw / 2 - 1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+
   // hull
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fillStyle = f; ctx.strokeStyle = s; ctx.fill(); ctx.stroke();
@@ -899,29 +992,34 @@ function drawWorld() {
     const p = f.t / f.dur, a = 1 - p;
     if (f.k === 'bullet') drawBullet(f.x, f.y, f.r, f.color, a, 1 + p * 0.7);
     else if (f.k === 'square') drawShape({ type: f.type, color: f.color, x: f.x, y: f.y, rot: f.rot, hitT: 0 }, a, 1 + p * 0.5);
-    else drawTank({ x: f.x, y: f.y, r: f.r, angle: f.angle, color: f.color, hitT: 0, recoil: 0 }, a, 1 + p * 0.6);
+    else drawTank({ x: f.x, y: f.y, r: f.r, angle: f.angle, color: f.color, cls: f.cls, spin: f.spin, hitT: 0 }, a, 1 + p * 0.6);
   }
   ctx.restore();
 }
 
-function drawHUD() {
+function drawHUD(dt) {
   const u = ui, t = player;
 
   // leaderboard
   const board = tanks.filter(x => x.alive).sort((a, b) => b.level - a.level || b.totalXp - a.totalXp).slice(0, 10);
-  const lw = 230 * u, lx = W - 16 * u - lw;
+  const lw = 250 * u, lx = W - 16 * u - lw;
   let ly = 24 * u;
   text('Top Tanks', lx + lw / 2, ly, 22 * u);
   ly += 20 * u;
   const top = Math.max(1, board[0] ? board[0].level : 1);
   board.forEach((b, i) => {
     const y = ly + i * 21 * u, h = 17 * u;
-    bar(lx, y, lw, h, Math.max(0.05, b.level / top), b.color, 2 * u);
+    const frac = Math.max(0.05, b.level / top);
+    bar(lx, y, lw, h, frac, b.color, 2 * u);
     text(`${b.name} - Lvl ${b.level}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
+    // the tank they're driving, at the end of the level bar
+    const fw = Math.max(h - 4 * u, (lw - 4 * u) * frac);
+    const ix = Math.min(lx + lw - h * 0.55, lx + 2 * u + fw - h * 0.1);
+    drawTank({ x: ix, y: y + h / 2, r: h * 0.42, angle: 0, color: b.color, cls: b.cls, spin: 0.3, hitT: 0, recoils: [] }, 1, 1);
   });
   if (t && t.alive) text(`Kills: ${t.kills}`, lx + lw / 2, ly + 10 * 21 * u + 10 * u, 17 * u);
 
-  if (!t || !t.alive) { uiRows.length = 0; return; }
+  if (!t || !t.alive) { uiRows.length = 0; evoRows.length = 0; return; }
 
   // minimap
   const ms = 130 * u, mx0 = W - 16 * u - ms, my0 = H - 16 * u - ms;
@@ -938,11 +1036,16 @@ function drawHUD() {
   // upgrade panel (bottom left)
   const rowH = 22 * u, gap = 5 * u, rw = 235 * u, x0 = 16 * u, n = STATS.length;
   const top0 = H - 16 * u - (rowH * n + gap * (n - 1));
-  text('Stats' + (t.points > 0 ? `  x${t.points}` : ''), x0 + 4 * u, top0 - 14 * u, 15 * u, 'left', t.points > 0 ? '#ffe66d' : '#fff');
+  const panelRight = x0 + rw + 40 * u;
+  const hover = mouse.x < panelRight + 10 * u && mouse.y > top0 - 34 * u;
+  statSlide += ((t.points > 0 || hover ? 1 : 0) - statSlide) * (1 - Math.exp(-11 * dt));
+  const off = (1 - statSlide) * (panelRight + 10 * u);
   uiRows.length = 0;
+  ctx.save(); ctx.translate(-off, 0);
+  text('Stats' + (t.points > 0 ? `  x${t.points}` : ''), x0 + 4 * u, top0 - 14 * u, 15 * u, 'left', t.points > 0 ? '#ffe66d' : '#fff');
   STATS.forEach((s, i) => {
     const ry = top0 + i * (rowH + gap);
-    uiRows.push({ x: x0, y: ry, w: rw + 34 * u, h: rowH, i });
+    if (statSlide > 0.6) uiRows.push({ x: x0 - off, y: ry, w: rw + 34 * u, h: rowH, i });
     rr(x0, ry, rw, rowH, rowH / 2); ctx.fillStyle = 'rgba(61,66,72,0.88)'; ctx.fill();
     const seg = (rw - 12 * u) / MAX_STAT;
     for (let k = 0; k < MAX_STAT; k++) {
@@ -956,22 +1059,48 @@ function drawHUD() {
       const bx = x0 + rw + 17 * u, by = ry + rowH / 2;
       ctx.beginPath(); ctx.arc(bx, by, 10 * u, 0, Math.PI * 2);
       ctx.fillStyle = s.color; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#2b2f34'; ctx.stroke();
-      text('+', bx, by + 1, 16 * u);
+      // plus drawn as lines so it sits dead centre in the button
+      const pl = 4.6 * u;
+      ctx.lineCap = 'round'; ctx.beginPath();
+      ctx.moveTo(bx - pl, by); ctx.lineTo(bx + pl, by); ctx.moveTo(bx, by - pl); ctx.lineTo(bx, by + pl);
+      ctx.strokeStyle = '#2b2f34'; ctx.lineWidth = 4.6 * u; ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4 * u; ctx.stroke();
+      ctx.lineCap = 'butt';
     }
   });
+  ctx.restore();
 
   // level + health, bottom centre
   const cx = W / 2;
   const hbW = 300 * u, hbH = 14 * u, hbY = H - 10 * u - hbH;
   const xbW = 390 * u, xbH = 22 * u, xbY = hbY - 7 * u - xbH;
   const cost = costFor(t.level);
+  const cname = CLASSES[t.cls].name;
   const label = t.level >= MAX_LEVEL
-    ? `Lvl ${t.level} Tank  -  MAX LEVEL`
-    : `Lvl ${t.level} Tank  -  ${cost - t.xp} xp to level ${t.level + 1}`;
+    ? `Lvl ${t.level} ${cname}  -  MAX LEVEL`
+    : `Lvl ${t.level} ${cname}  -  ${cost - t.xp} xp to level ${t.level + 1}`;
   text(t.name, cx, xbY - 17 * u, 24 * u);
   bar(cx - xbW / 2, xbY, xbW, xbH, t.level >= MAX_LEVEL ? 1 : t.xp / cost, '#ffe66d', 3 * u);
   text(label, cx, xbY + xbH / 2 + 1, 13.5 * u);
   bar(cx - hbW / 2, hbY, hbW, hbH, t.hp / t.maxHp, HEAL_COLOR, 2.5 * u);
+
+  // evolution picker (top left) once you reach the evolve level
+  evoRows.length = 0;
+  if (t.cls === 'basic' && t.level >= EVOLVE_LEVEL) {
+    const ex = 16 * u, cw = 250 * u, ch = 54 * u, eg = 6 * u;
+    let ey = 44 * u;
+    text('Choose an evolution', ex + 4 * u, 24 * u, 17 * u, 'left', '#ffe66d');
+    EVOLUTIONS.forEach(k => {
+      const hover = mouse.x >= ex && mouse.x <= ex + cw && mouse.y >= ey && mouse.y <= ey + ch;
+      evoRows.push({ x: ex, y: ey, w: cw, h: ch, cls: k });
+      rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = hover ? 'rgba(92,99,108,0.95)' : 'rgba(61,66,72,0.88)'; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? '#fff' : 'rgba(0,0,0,0.25)'; ctx.stroke();
+      drawTank({ x: ex + 30 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: t.color, cls: k, spin: 0.3, hitT: 0 }, 1, 1);
+      text(CLASSES[k].name, ex + 66 * u, ey + 19 * u, 15 * u, 'left');
+      text(CLASSES[k].blurb, ex + 66 * u, ey + 39 * u, 10.5 * u, 'left', '#d6dade');
+      ey += ch + eg;
+    });
+  }
 
   if (autoFire) text('Auto-fire on', cx, 36 * u, 20 * u);
   if (autoSpin) text('Auto-rotate on', cx, (autoFire ? 62 : 36) * u, 20 * u);
@@ -994,7 +1123,7 @@ function render(dt) {
   }
 
   drawWorld();
-  drawHUD();
+  drawHUD(dt);
 
   // white ring instead of the system cursor
   const playing = player && player.alive;
@@ -1060,6 +1189,11 @@ canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.cli
 canvas.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   mouse.x = e.clientX; mouse.y = e.clientY;
+  if (player && player.alive && player.cls === 'basic' && player.level >= EVOLVE_LEVEL) {
+    for (const r of evoRows) {
+      if (mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h) { evolve(player, r.cls); return; }
+    }
+  }
   if (player && player.alive && player.points > 0) {
     for (const r of uiRows) {
       if (mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h) { upgrade(player, r.i); return; }
