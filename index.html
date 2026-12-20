@@ -23,9 +23,10 @@
   }
   .card { text-align: center; color: #fff; padding: 0 20px; }
   h1 {
-    margin: 0 0 18px; font-size: clamp(40px, 9vw, 84px); font-weight: 700; letter-spacing: 1px;
+    margin: -14px 0 18px; font-size: clamp(40px, 9vw, 84px); font-weight: 700; letter-spacing: 1px;
     color: #fff; -webkit-text-stroke: 10px #3b4047; paint-order: stroke fill;
   }
+  .ver { margin: -10px 0 22px; font-size: 13px; font-weight: 700; letter-spacing: 1px; color: #fff; -webkit-text-stroke: 4px #3b4047; paint-order: stroke fill; opacity: 0.9; }
   h2 {
     margin: 0 0 8px; font-size: clamp(30px, 6vw, 52px); font-weight: 700;
     color: #fff; -webkit-text-stroke: 8px #3b4047; paint-order: stroke fill;
@@ -128,6 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
+    <p class="ver" id="ver">version 2.9</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -391,24 +393,25 @@ const CLASSES = {
   triTwin:  CL({ name: 'Tri-Twin', fireRate: 1.3, dmg: 0.66, groups: [[0, 2, 4], [1, 3, 5]], rear: true, blurb: 'Three twin-gun pods',
                   guns: [0, TH, -TH].flatMap(a => [G({ ang: a, off: -0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 }), G({ ang: a, off: 0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 })]) }),
   shotgun:  CL({ name: 'Shotgun', fireRate: 0.8, decay: 1.3, spread: 0.17, blurb: 'Five-barrel shotgun blast',
-                  guns: [G({ w0: 0.7, w1: 0.7, len: 1.95, br: 0.28, dmg: 0.5 }),
+                  // drawn outer-first so the barrels nearer the middle sit on top
+                  guns: [G({ off: -0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 }), G({ off: 0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 }),
                          G({ off: -0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }), G({ off: 0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }),
-                         G({ off: -0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 }), G({ off: 0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 })] }),
+                         G({ w0: 0.7, w1: 0.7, len: 1.95, br: 0.28, dmg: 0.5 })] }),
   spammer:  CL({ name: 'Hailstorm', fireRate: 2.6, dmg: 0.3, decay: 1.3, spread: 0.2, blurb: 'Endless tiny bullets',
                   guns: [G({ w0: 0.75, w1: 1.3, len: 2.15, br: 0.17 })] }),
   rail:     CL({ name: 'Railgun', fireRate: 0.26, dmg: 5.0, speed: 0.85, charge: 0.85, botFar: 520, botNear: 300, botRange: 780,
                   blurb: 'Charges a red beam, then fires a piercing rail shot',
                   guns: [G({ w0: 0.45, w1: 0.45, len: 3.6, br: 0.3 })] }),
-  mammoth:  CL({ name: 'Mammoth', fireRate: 0.2, dmg: 5.5, bSpeed: 0.5, decay: 0.7, speed: 0.9, hpMul: 1.15, pierce: true, pierceBonus: 3,
+  mammoth:  CL({ name: 'Mammoth', size: 1.12, fireRate: 0.2, dmg: 5.5, bSpeed: 0.5, decay: 0.7, speed: 0.9, hpMul: 1.15, pierce: true, pierceBonus: 3,
                   botFar: 380, botNear: 200, botRange: 620, blurb: 'Huge cannon, huge slow piercing shell',
                   guns: [G({ w0: 1.7, w1: 1.7, len: 1.95, br: 0.82, kick: 0.35 })] }),
-  factory:  CL({ name: 'Factory', fireRate: 0.65, dmg: 1, speed: 0.85, hpMul: 1.4, size: 1.15, drones: 5, botFar: 520, botNear: 300, botRange: 720,
+  factory:  CL({ name: 'Factory', fireRate: 0.65, dmg: 1, speed: 0.85, hpMul: 1.4, size: 1.3, cr: 1.1, hull: 'square', drones: 5, botFar: 520, botNear: 300, botRange: 720,
                   blurb: 'Launches mini tanks with cannons (max 5) that guard you',
-                  guns: [G({ w0: 1.05, w1: 1.05, len: 1.5, br: 0.2 })] }),
-  drone:    CL({ name: 'Drone', guns: [G({ w0: 0.7, w1: 0.7, len: 1.45 })] }),
+                  guns: [G({ w0: 1.3, w1: 1.3, len: 1.75, br: 0.2 })] }),
+  drone:    CL({ name: 'Drone', guns: [G({ w0: 0.6, w1: 0.6, len: 2.0 })] }),
   caltrops: CL({ name: 'Caltrop', fireRate: 1.0, dmg: 3.6, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05, botFar: 230, botNear: 120, botRange: 330,
                   blurb: 'Drops caltrops front and back: more damage than spikes',
-                  guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true, shape: 'caltrop' }), G({ ang: Math.PI, w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true, shape: 'caltrop' })] }),
+                  guns: [G({ w0: 0.8, w1: 1.4, len: 1.75, br: 0.4, trap: true, shape: 'caltrop' }), G({ ang: Math.PI, w0: 0.8, w1: 1.4, len: 1.75, br: 0.4, trap: true, shape: 'caltrop' })] }),
   doubleSpiker: CL({ name: 'Double Spiker', fireRate: 1.0, dmg: 2.2, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05,
                   botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes front and back',
                   guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true }), G({ ang: Math.PI, w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
@@ -474,9 +477,9 @@ Object.assign(CLASSES.booster,      { hpMul: 1.75, body: 1.7, speed: 1.3 });
 Object.assign(CLASSES.urchin,       { hpMul: 1.0, body: 0.95 });
 Object.assign(CLASSES.shuriken,     { hpMul: 0.9, body: 0.95 });
 Object.assign(CLASSES.rocket,       { speed: 1.08 });
-Object.assign(CLASSES.rail,         { statMul: { reload: 0.4, bSpeed: 0.3 } });
+Object.assign(CLASSES.rail,         { statMul: { reload: 0.25, bSpeed: 0.3, bDmg: 1.5 } });
 Object.assign(CLASSES.mammoth,      { statMul: { bSpeed: 0.3, reload: 0.8 } });
-Object.assign(CLASSES.factory,      { statMul: { reload: 0.6, bDmg: 0.4, bHealth: 0.5 } });
+Object.assign(CLASSES.factory,      { statMul: { reload: 0.6, bDmg: 0.4 } });
 Object.assign(CLASSES.caltrops,     { statMul: { reload: 0.7, bSpeed: 0 } });
 Object.assign(CLASSES.doubleSpiker, { statMul: { reload: 0.7, bSpeed: 0 } });
 Object.assign(CLASSES.quad,         { statMul: { reload: 0.85 } });
@@ -636,7 +639,7 @@ function recalc(t) {
   t.armorX = 1; t.spinMul = 1;
   if (C.drones) {   // drones: stats help a little; Bullet Speed = lifetime, Movement Speed = drone speed
     t.droneDps = 20 * (1 + 0.08 * eff('bDmg'));
-    t.droneHp = 20 * (1 + 0.1 * eff('bHealth'));
+    t.droneHp = 17.5 * (1 + 4 * s.bHealth / MAX_STAT);   // half a level-1 tank, 5x at max
     t.droneSpd = 300 * (1 + 0.06 * s.speed);
     t.droneLife = 15 + 10 * s.bSpeed / MAX_STAT;
   }
@@ -767,7 +770,7 @@ function shoot(t) {
       let n = 0;   // keep at most 14 per tank, oldest go first
       for (let k = traps.length - 1; k >= 0; k--) if (traps[k].owner === t && !traps[k].dead && ++n > 14) traps[k].dead = true;
     } else if (C.drones) {
-      drones.push({ x: px, y: py, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: t.r * 0.4, hp: t.droneHp, maxHp: t.droneHp, dps: t.droneDps,
+      drones.push({ x: px, y: py, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: t.r * 0.3, hp: t.droneHp, maxHp: t.droneHp, dps: t.droneDps,
         spd: t.droneSpd, life: t.droneLife, owner: t, color: t.color, angle: a, hitT: 0, dead: false, tgt: null, tt: 0, ph: rand(0, 6.28) });
     } else {
       for (const fo of (g.fan || [0])) {
@@ -806,7 +809,7 @@ function railFire(t) {
   for (const s of squares) if (!s.dead && hit(s.x, s.y, s.r)) { s.hp -= dmg; s.hitT = 0.12; if (s.hp <= 0) killSquare(s, t); }
   for (const o of tanks) if (o.alive && o !== t && hit(o.x, o.y, o.r)) { o.vx += c * 160; o.vy += sn * 160; hurtTank(o, dmg * CLASSES[o.cls].armor * o.armorX, t, null); }
   for (const p of traps) if (!p.dead && p.owner !== t && hit(p.x, p.y, p.r)) { p.hp -= dmg * 2; p.hitT = 0.1; if (p.hp <= 0) p.dead = true; }
-  for (const d of drones) if (!d.dead && d.owner !== t && hit(d.x, d.y, d.r)) { d.hp -= dmg; d.hitT = 0.1; if (d.hp <= 0) d.dead = true; }
+  for (const d of drones) if (!d.dead && d.owner !== t && hit(d.x, d.y, d.r)) { d.hp -= dmg; d.hitT = 0.1; noteAttack(d.owner, t); if (d.hp <= 0) d.dead = true; }
   for (const b of bullets) if (!b.dead && b.owner !== t && hit(b.x, b.y, b.r)) killBullet(b);
   fx.push({ k: 'beam', x1: mx, y1: my, x2: mx + c * L, y2: my + sn * L, t: 0, dur: 0.2, w: t.r * 0.45 });
   t.vx -= c * 150; t.vy -= sn * 150; t.recoils[0] = 1;
@@ -838,8 +841,16 @@ function stepTank(t, c, dt) {
   }
 }
 
+let simT = 0;
+// factories remember who hit them or their drones, so the drones go after that tank
+function noteAttack(owner, by) {
+  if (!by || by === owner || !by.alive) return;
+  if (!owner.thr) owner.thr = new Map();
+  owner.thr.set(by, simT + 5);
+}
 function hurtTank(t, amt, src, srcName) {
   if (!t.alive) return;
+  if (src && CLASSES[t.cls].drones) noteAttack(t, src);
   t.hp -= amt; t.hitT = 0.12; t.dmgT = 0;
   if (t.hp <= 0) killTank(t, src, srcName);
 }
@@ -1167,12 +1178,17 @@ function stepDrones(dt) {
     if (d.tt <= 0) {
       // only things close to the owner; weaker ones near the owner count as closer
       d.tt = 0.25; let best = null, bd = 1e12;
-      for (const t of tanks) { if (!t.alive || t === o) continue; const q = Math.hypot(t.x - o.x, t.y - o.y); const sc = q * (0.5 + t.hp / t.maxHp); if (q < 480 && sc < bd) { bd = sc; best = t; } }
+      for (const t of tanks) {
+        if (!t.alive || t === o) continue;
+        const q = Math.hypot(t.x - o.x, t.y - o.y), atk = o.thr && (o.thr.get(t) || 0) > simT;   // attackers are hunted from further out
+        const sc = q * (0.5 + t.hp / t.maxHp) * (atk ? 0.1 : 1);
+        if ((q < 480 || (atk && q < 900)) && sc < bd) { bd = sc; best = t; }
+      }
       if (!best) for (const s of squares) { if (s.dead) continue; const q = Math.hypot(s.x - o.x, s.y - o.y); const sc = q * (0.5 + s.hp / s.maxHp); if (q < 380 && sc < bd) { bd = sc; best = s; } }
       d.tgt = best;
     }
     let tx, ty, chase = false;
-    if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - o.x, d.tgt.y - o.y) < 560) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
+    if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - o.x, d.tgt.y - o.y) < (o.thr && (o.thr.get(d.tgt) || 0) > simT ? 950 : 560)) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
     else {
       d.ph += dt * 1.2;
       const dx = ax - o.x, dy = ay - o.y, L = Math.hypot(dx, dy) || 1, m = Math.min(L, 110);
@@ -1195,12 +1211,12 @@ function stepDrones(dt) {
     if (chase && dist < 420 && d.reloadT <= 0 && !lineBlocked(d.x, d.y, tx, ty)) {   // mini basic tank: fires small bullets
       const lead = dist / 520, ta = Math.atan2(ty + (d.tgt.vy || 0) * lead * 0.5 - d.y, tx + (d.tgt.vx || 0) * lead * 0.5 - d.x);
       d.angle = ta; d.reloadT = 0.55; d.rc = 1;
-      bullets.push({ x: d.x + Math.cos(ta) * d.r * 1.45, y: d.y + Math.sin(ta) * d.r * 1.45, vx: Math.cos(ta) * 560, vy: Math.sin(ta) * 560,
-        r: d.r * 0.42, dmg: d.dps * 0.28, hp: 2, owner: o, color: o.color, life: 1.1, dead: false, pierce: false, pb: 0, hit: null });
+      bullets.push({ x: d.x + Math.cos(ta) * d.r * 2.0, y: d.y + Math.sin(ta) * d.r * 2.0, vx: Math.cos(ta) * 560, vy: Math.sin(ta) * 560,
+        r: d.r * 0.42, dmg: d.dps * 0.35, hp: 2, owner: o, color: o.color, life: 1.1, dead: false, pierce: false, pb: 0, hit: null });
     }
   }
 }
-// drones ramming things (and being worn down by them)
+// drones have no body damage, but touching enemies and spikes still wears them down
 function droneHits(dt) {
   for (const d of drones) {
     if (d.dead) continue;
@@ -1208,8 +1224,7 @@ function droneHits(dt) {
       if (!t.alive || t === d.owner) continue;
       const rr = d.r + t.r * 0.95;
       if ((d.x - t.x) ** 2 + (d.y - t.y) ** 2 < rr * rr) {
-        hurtTank(t, d.dps * 0.3 * dt * CLASSES[t.cls].armor * t.armorX, d.owner, null);
-        d.hp -= t.bodyDps * 0.6 * dt; d.hitT = 0.1;
+        d.hp -= t.bodyDps * 0.6 * dt * (CLASSES[t.cls].spikes ? 1 : 0.5); d.hitT = 0.1; noteAttack(d.owner, t);
         const dx = d.x - t.x, dy = d.y - t.y, l = Math.hypot(dx, dy) || 1; d.vx += dx / l * 40; d.vy += dy / l * 40;
         if (d.hp <= 0) { d.dead = true; break; }
       }
@@ -1218,32 +1233,22 @@ function droneHits(dt) {
     for (const s of squares) {
       if (s.dead) continue;
       const rr = d.r + s.r;
-      if ((d.x - s.x) ** 2 + (d.y - s.y) ** 2 < rr * rr) {
-        s.hp -= d.dps * 0.3 * dt; s.hitT = 0.1; d.hp -= s.dps * 0.5 * dt; d.hitT = 0.1;
-        if (s.hp <= 0) killSquare(s, d.owner);
-        if (d.hp <= 0) { d.dead = true; break; }
-      }
+      if ((d.x - s.x) ** 2 + (d.y - s.y) ** 2 < rr * rr) { d.hp -= s.dps * 0.5 * dt; d.hitT = 0.1; if (d.hp <= 0) { d.dead = true; break; } }
     }
     if (d.dead) continue;
     for (const p of traps) {
       if (p.dead || p.owner === d.owner) continue;
       const rr = d.r + p.r;
       if ((d.x - p.x) ** 2 + (d.y - p.y) ** 2 < rr * rr) {
-        p.hp -= d.dps * dt; p.hitT = 0.1; d.hp -= p.dmg * dt; d.hitT = 0.1;
-        if (p.hp <= 0) p.dead = true;
+        d.hp -= p.dmg * dt; d.hitT = 0.1; noteAttack(d.owner, p.owner);
         if (d.hp <= 0) { d.dead = true; break; }
       }
-    }
-    if (d.dead) continue;
-    for (const e of drones) {
-      if (e.dead || e.owner === d.owner || e.i > d.i) continue;
-      const rr = d.r + e.r;
-      if ((d.x - e.x) ** 2 + (d.y - e.y) ** 2 < rr * rr) { d.hp -= e.dps * dt; e.hp -= d.dps * dt; d.hitT = e.hitT = 0.1; if (e.hp <= 0) e.dead = true; if (d.hp <= 0) { d.dead = true; break; } }
     }
   }
 }
 
 function tick(dt) {
+  simT += dt;
   // tanks
   for (const t of tanks) {
     if (!t.alive) {
@@ -1344,7 +1349,7 @@ function tick(dt) {
       if (d.dead || d.owner === b.owner) continue;
       const rr = b.r + d.r;
       if ((b.x - d.x) ** 2 + (b.y - d.y) ** 2 < rr * rr) {
-        d.hp -= b.dmg; d.hitT = 0.1;
+        d.hp -= b.dmg; d.hitT = 0.1; noteAttack(d.owner, b.owner);
         if (b.pierce) b.pb -= PIERCE_COST.bullet; else b.hp -= 2;
         if (d.hp <= 0) d.dead = true;
         if (b.pierce ? b.pb <= 0 : b.hp <= 0) { killBullet(b); break; }
@@ -1513,6 +1518,14 @@ function bar(x, y, w, h, frac, color, pad) {
     rr(x + pad, y + pad, fw, h - 2 * pad, (h - 2 * pad) / 2);
     ctx.fillStyle = color; ctx.fill();
   }
+}
+// shrinks a line to fit maxW (then trims it with an ellipsis)
+function fitText(s, x, y, size, maxW, align, fill, stroke) {
+  ctx.font = `700 ${size}px Ubuntu, "Segoe UI", Arial, sans-serif`;
+  let w = ctx.measureText(s).width;
+  if (w > maxW) { size = Math.max(size * maxW / w, size * 0.78); ctx.font = `700 ${size}px Ubuntu, "Segoe UI", Arial, sans-serif`; w = ctx.measureText(s).width; }
+  while (w > maxW && s.length > 3) { s = s.slice(0, -2).trimEnd() + '…'; w = ctx.measureText(s).width; }
+  text(s, x, y, size, align, fill, stroke);
 }
 function text(s, x, y, size, align = 'center', fill = '#fff', stroke = '#2b2f34') {
   ctx.font = `700 ${size}px Ubuntu, "Segoe UI", Arial, sans-serif`;
@@ -1693,6 +1706,7 @@ function drawWorld() {
 
   // tanks
   for (const t of tanks) if (t.alive) { t.rgp = t.rg && t.rg.t > 0 ? 1 - t.rg.t / t.rg.n : 0; drawTank(t, 1, 1); }
+  for (const d of drones) if (d.hp < d.maxHp) bar(d.x - d.r, d.y + d.r + 8, d.r * 2, 5, Math.max(0, d.hp / d.maxHp), HEAL_COLOR, 1.2);
   for (const d of drones) drawTank({ x: d.x, y: d.y, r: d.r, angle: d.angle, color: d.color, cls: 'drone', hitT: d.hitT, recoils: [d.rc || 0] }, Math.min(1, d.life / 0.5), 1);
   for (const t of tanks) {
     if (!t.alive) continue;
@@ -1852,8 +1866,8 @@ function drawHUD(dt) {
       rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = bg; ctx.fill();
       ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? (dk ? '#1b1f24' : '#2b2f34') : (avail ? '#2f8cff' : (dk ? '#7a818b' : '#a7adb5')); ctx.stroke();
       drawTank({ x: ex + 28 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: locked ? '#9aa1aa' : t.color, cls: k, spin: 0.3, hitT: 0, icon: true }, locked ? 0.7 : 1, 1);
-      text(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, 'left', locked ? (dk ? '#3d434b' : '#6b727b') : (dk ? '#1b1f24' : '#2b2f34'), bg);
-      text(locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, 'left', locked ? (dk ? '#3d434b' : '#7b828b') : (dk ? '#2c3239' : '#4a5058'), bg);
+      fitText(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, cw - 92 * u, 'left', locked ? (dk ? '#3d434b' : '#6b727b') : (dk ? '#1b1f24' : '#2b2f34'), bg);
+      fitText(locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, cw - 92 * u, 'left', locked ? (dk ? '#3d434b' : '#7b828b') : (dk ? '#2c3239' : '#4a5058'), bg);
       if (locked) lockIcon(ex + cw - 18 * u, ey + ch / 2, 17 * u, dk ? '#4a5058' : '#6b727b');
       ey += ch + eg;
     });
