@@ -48,6 +48,68 @@
     text-shadow: 0 0 4px #3b4047, 0 0 4px #3b4047, 0 0 4px #3b4047;
   }
   #dead { display: none; }
+  :root { --bg:#9a9ea3; --panel:#eef0f3; --panel2:#dde1e6; --ink:#2b2f34; --ink2:#5b626b; --line:#b9bfc7; --shade:rgba(60,64,70,0.45); }
+  body.dark { --bg:#3d434d; --panel:#23272d; --panel2:#2d3239; --ink:#eef0f3; --ink2:#a2a9b3; --line:#3d444d; --shade:rgba(10,12,15,0.55); }
+  html, body { background: var(--bg); }
+  .overlay { background: var(--shade); }
+  .screen { display: none; flex-direction: column; align-items: center; color: #fff; max-height: 100vh; }
+  .screen.on { display: flex; }
+  .mbtn { width: 300px; margin: 7px 0; padding: 15px 0; font-size: 26px; border-radius: 14px; box-shadow: 0 5px 0 rgba(0,0,0,0.22); transition: transform .08s; }
+  .mbtn:hover { transform: translateY(-2px); }
+  .mbtn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.22); }
+  .b-teal { background:#2ec4b6; border-color:#1f8f84; } .b-teal:hover { background:#3fd5c7; }
+  .b-blue { background:#4a8cff; border-color:#2f64c4; } .b-blue:hover { background:#66a0ff; }
+  .b-orange { background:#ff9a3c; border-color:#c46f1c; } .b-orange:hover { background:#ffad5c; }
+  .b-purple { background:#a76bf0; border-color:#7c46bd; } .b-purple:hover { background:#b886f5; }
+  .b-gray { background:#7b828b; border-color:#5a6068; } .b-gray:hover { background:#8d949d; }
+  .b-red { background:#f4554f; border-color:#b93631; } .b-red:hover { background:#ff706a; }
+  .panel { background: var(--panel); color: var(--ink); border: 4px solid var(--line); border-radius: 18px; padding: 20px 24px; box-sizing: border-box; width: min(94vw, 460px); max-height: 80vh; overflow: auto; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+  .panel.wide { width: min(96vw, 1040px); }
+  .panel h3 { margin: 0 0 12px; font-size: 22px; }
+  .panel .lbl { display: block; margin: 12px 0 5px; font-size: 14px; font-weight: 700; color: var(--ink2); }
+  .panel input { width: 100%; box-sizing: border-box; text-align: left; font-size: 17px; padding: 10px 12px; color: var(--ink); background: var(--panel2); border: 3px solid var(--line); border-radius: 10px; }
+  .panel input:focus-visible { border-color: #2ec4b6; }
+  .panel button { font-size: 17px; padding: 10px 18px; }
+  .note { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink2); min-height: 1em; }
+  .note.err { color: #e04a44; font-weight: 700; } .note.ok { color: #2b9a5a; font-weight: 700; }
+  .bottom { margin-top: 16px; gap: 12px; } .bottom button { min-width: 140px; font-size: 22px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .mode { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; background: var(--panel2); color: var(--ink); border: 4px solid var(--line); border-radius: 14px; padding: 14px; }
+  .mode b { font-size: 19px; } .mode span { font-size: 13px; color: var(--ink2); font-weight: 500; }
+  .mode:hover { background: var(--panel2); border-color: #2ec4b6; }
+  .mode.on { border-color: #2ec4b6; box-shadow: 0 0 0 3px rgba(46,196,182,0.35); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; position: sticky; top: -20px; background: var(--panel); padding: 8px 0; z-index: 2; }
+  .head h3 { margin: 0; }
+  .seg { display: inline-flex; border: 3px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; background: var(--panel2); color: var(--ink); padding: 9px 20px; }
+  .seg button.on { background: #2ec4b6; color: #fff; }
+  .tabs { display: flex; margin: -4px 0 12px; }
+  .tabs .seg { width: 100%; } .tabs .seg button { flex: 1; }
+  .brow { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 2px solid var(--line); gap: 12px; }
+  .brow:last-child { border-bottom: none; }
+  .keybtn { min-width: 110px; background: var(--panel2) !important; color: var(--ink) !important; border: 3px solid var(--line) !important; }
+  .keybtn.listen { border-color: #ff9a3c !important; color: #ff9a3c !important; }
+  .pw { position: relative; } .pw input { padding-right: 46px; }
+  .eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: none !important; border: none !important; padding: 4px 8px !important; color: var(--ink2); cursor: pointer; line-height: 0; }
+  .eye:hover { color: var(--ink); }
+  .eye svg { width: 24px; height: 24px; } .eye .slash { display: none; } .eye.show .slash { display: inline; }
+  .linkbtn { background: none !important; border: none !important; color: #2f8cff !important; padding: 4px 0 !important; font-size: 15px !important; text-decoration: underline; }
+  .full { width: 100%; margin-top: 14px; }
+  .tier { margin-bottom: 18px; }
+  .tier h4 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+  .pill { color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 99px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .tcard { display: flex; gap: 12px; align-items: center; background: var(--panel2); border-radius: 14px; padding: 10px 12px; border-left: 7px solid var(--tc); transition: transform .12s, box-shadow .12s; }
+  .tcard:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,0.18); }
+  .tcard canvas { position: static; width: 84px; height: 84px; flex: none; border-radius: 12px; background: radial-gradient(circle at 50% 45%, #ffffff, #d9dde3); cursor: default; }
+  body.dark .tcard canvas { background: radial-gradient(circle at 50% 45%, #4a515b, #2a2e35); }
+  .tcard .nm { font-weight: 700; font-size: 17px; } .tcard .bl { font-size: 12.5px; color: var(--ink2); margin: 2px 0 5px; line-height: 1.35; }
+  .tcard .fr { font-size: 11.5px; color: var(--ink2); margin-bottom: 5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(128,128,128,0.18); color: var(--ink2); }
+  .chip.up { background: rgba(46,184,100,0.18); color: #1f9b52; } .chip.down { background: rgba(240,80,70,0.16); color: #d6403a; }
+  body.dark .chip.up { color: #5fe08f; } body.dark .chip.down { color: #ff8a84; }
+
   #deadStats { margin: 0 0 22px; font-size: 22px; font-weight: 700; text-shadow: 0 0 5px #3b4047, 0 0 5px #3b4047; }
 </style>
 </head>
@@ -55,14 +117,113 @@
 <canvas id="c"></canvas>
 
 <div id="menu" class="overlay">
-  <div class="card">
+
+  <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <div class="row">
-      <input id="name" maxlength="15" placeholder="Enter your name" autocomplete="off" spellcheck="false" aria-label="Your name">
-      <button id="play">Play</button>
-    </div>
-    <p class="hint">Move with WASD or the arrow keys. Aim with the mouse, hold click or Space to fire, E toggles auto-fire, R toggles auto-rotate. Spend upgrade points with 1–8 or by clicking the stat bars. Reach level 15 to evolve.</p>
+    <button id="b-play" class="mbtn b-teal">Play</button>
+    <button id="b-index" class="mbtn b-blue">Index</button>
+    <button id="b-settings" class="mbtn b-orange">Settings</button>
+    <button id="b-login" class="mbtn b-purple">Log in</button>
+    <p id="m-user" class="hint" style="margin-top:14px"></p>
   </div>
+
+  <div id="s-play" class="screen">
+    <h2>Play</h2>
+    <div class="panel">
+      <label class="lbl" for="name">Name tag</label>
+      <input id="name" maxlength="15" placeholder="Enter your name" autocomplete="off" spellcheck="false">
+      <div class="modes">
+        <button id="mode-arena" class="mode on" type="button"><b>Bot arena</b><span>Offline. Fight bots. Pauses while the menu is open.</span></button>
+        <button id="mode-ffa" class="mode" type="button"><b>FFA online</b><span>Free for all against other players.</span></button>
+      </div>
+      <p id="play-note" class="note"></p>
+      <p class="note">Move: WASD / arrows &nbsp; Fire: click or Space &nbsp; Upgrades: 1-8. Evolve at level 15.</p>
+    </div>
+    <div class="row bottom"><button id="p-back" class="b-gray">Back</button><button id="p-go" class="b-teal">Play</button></div>
+  </div>
+
+  <div id="s-index" class="screen">
+    <div class="panel wide">
+      <div class="head"><h3>Tank index</h3><button id="i-back" class="b-gray">Back</button></div>
+      <div id="idx-body"></div>
+    </div>
+  </div>
+
+  <div id="s-settings" class="screen">
+    <div class="panel">
+      <div class="head"><h3>Settings</h3><button id="st-back" class="b-gray">Back</button></div>
+      <span class="lbl">Theme</span>
+      <div class="seg" id="theme-seg"><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>
+      <span class="lbl" style="margin-top:18px">Keybinds (click one, then press a key)</span>
+      <div id="binds"></div>
+      <p id="bind-note" class="note"></p>
+      <button id="bind-reset" class="b-gray" style="margin-top:8px">Reset keybinds</button>
+    </div>
+  </div>
+
+  <div id="s-login" class="screen">
+    <div class="panel">
+      <div class="head"><h3>Account</h3><button id="l-back" class="b-gray">Back</button></div>
+
+      <div id="pane-acct" style="display:none">
+        <p style="font-size:18px;margin:6px 0 0">Signed in as <b id="acct-name"></b></p>
+        <p class="note" id="acct-mail"></p>
+        <button id="l-out" class="b-red full">Log out</button>
+      </div>
+
+      <div id="pane-auth">
+        <div class="tabs"><div class="seg"><button id="tab-su" class="on" type="button">Sign up</button><button id="tab-li" type="button">Log in</button></div></div>
+
+        <form id="f-su" autocomplete="off">
+          <label class="lbl" for="su-email">Email address</label>
+          <input id="su-email" type="email" autocomplete="email">
+          <label class="lbl" for="su-user">Username (becomes your name tag)</label>
+          <input id="su-user" maxlength="15" autocomplete="username">
+          <label class="lbl" for="su-pass">Password</label>
+          <div class="pw"><input id="su-pass" type="password" autocomplete="new-password"><button type="button" class="eye" data-grp="su" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7.5 11-7.5S23 12 23 12s-4 7.5-11 7.5S1 12 1 12z"/><circle cx="12" cy="12" r="3.2"/><path class="slash" d="M3 21L21 3"/></svg></button></div>
+          <label class="lbl" for="su-pass2">Confirm password</label>
+          <div class="pw"><input id="su-pass2" type="password" autocomplete="new-password"><button type="button" class="eye" data-grp="su" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7.5 11-7.5S23 12 23 12s-4 7.5-11 7.5S1 12 1 12z"/><circle cx="12" cy="12" r="3.2"/><path class="slash" d="M3 21L21 3"/></svg></button></div>
+          <p id="su-msg" class="note"></p>
+          <button class="b-teal full" type="submit">Create account</button>
+        </form>
+
+        <form id="f-li" autocomplete="off" style="display:none">
+          <label class="lbl" for="li-id">Email or username</label>
+          <input id="li-id" autocomplete="username">
+          <label class="lbl" for="li-pass">Password</label>
+          <div class="pw"><input id="li-pass" type="password" autocomplete="current-password"><button type="button" class="eye" data-grp="li" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7.5 11-7.5S23 12 23 12s-4 7.5-11 7.5S1 12 1 12z"/><circle cx="12" cy="12" r="3.2"/><path class="slash" d="M3 21L21 3"/></svg></button></div>
+          <p id="li-msg" class="note"></p>
+          <button class="b-teal full" type="submit">Log in</button>
+          <button id="forgot" class="linkbtn" type="button" style="margin-top:10px">Forgot your password?</button>
+        </form>
+
+        <div id="f-fp" style="display:none">
+          <label class="lbl" for="fp-email">Email address</label>
+          <input id="fp-email" type="email">
+          <button id="fp-send" class="b-blue full" type="button">Send reset email</button>
+          <div id="fp-new" style="display:none">
+            <label class="lbl" for="fp-pass">New password</label>
+            <div class="pw"><input id="fp-pass" type="password" autocomplete="new-password"><button type="button" class="eye" data-grp="fp" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7.5 11-7.5S23 12 23 12s-4 7.5-11 7.5S1 12 1 12z"/><circle cx="12" cy="12" r="3.2"/><path class="slash" d="M3 21L21 3"/></svg></button></div>
+            <label class="lbl" for="fp-pass2">Confirm new password</label>
+            <div class="pw"><input id="fp-pass2" type="password" autocomplete="new-password"><button type="button" class="eye" data-grp="fp" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7.5 11-7.5S23 12 23 12s-4 7.5-11 7.5S1 12 1 12z"/><circle cx="12" cy="12" r="3.2"/><path class="slash" d="M3 21L21 3"/></svg></button></div>
+            <button id="fp-save" class="b-teal full" type="button">Set new password</button>
+          </div>
+          <p id="fp-msg" class="note"></p>
+          <button id="fp-back" class="linkbtn" type="button">Back to log in</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="s-pause" class="screen">
+    <h2 id="pause-title">Paused</h2>
+    <button id="pz-resume" class="mbtn b-teal">Resume</button>
+    <button id="pz-index" class="mbtn b-blue">Index</button>
+    <button id="pz-settings" class="mbtn b-orange">Settings</button>
+    <button id="pz-leave" class="mbtn b-gray">Return to menu</button>
+    <p id="pz-note" class="hint"></p>
+  </div>
+
 </div>
 
 <div id="dead" class="overlay">
@@ -95,6 +256,7 @@ const SHAPES = {
 };
 const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon', sept: 'a septagon' };
 const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25, EVOLVE3_LEVEL = 50;
+const PIERCE_COST = { sq: 1, tri: 1.75, pent: 7 / 3, hex: 3.5, sept: 7, bullet: 3.5 };   // at 7 pts: 7 sq, 4 tri, 3 pent, 2 hex, 1 sept, 2 bullets
 const CLASH = 0.5;   // how hard colliding bullets hit each other
 
 // XP (1 per square) needed to go from level N to N+1 (index 0 = level 1). Edit freely.
@@ -104,9 +266,8 @@ const costFor = L => (L - 1 < LEVEL_COST.length ? LEVEL_COST[L - 1] : 28 + (L - 
 // You keep levelling after that, you just stop earning points.
 const givesPoint = L => L <= 36;
 
-const FLOOR = '#d5d8dc';
-const WALL_FILL = '#9a9ea3';
-const WALL_LINE = '#4a4f55';
+let FLOOR = '#d5d8dc', WALL_FILL = '#9a9ea3', WALL_LINE = '#4a4f55';
+let GRIDCOL = 'rgba(255,255,255,0.4)', MINI_BG = 'rgba(213,216,220,0.88)';
 const BARREL_COLOR = '#6f7782';
 const HEAL_COLOR = '#7be495';
 
@@ -132,7 +293,7 @@ const STATS = [
 // groups: which guns fire together; the tank cycles through the groups one volley at a time.
 const G = o => Object.assign({ off: 0, ang: 0, dmg: 1, br: 0.42, w0: 0.84, w1: 0.84, len: 1.95, start: 0, kick: 1 }, o);
 const CL = o => Object.assign({ fireRate: 1, dmg: 1, bSpeed: 1, body: 1, speed: 1, decay: 1, spread: 0, cr: 1, hpMul: 1, armor: 1,
-  groups: null, spikes: 0, spikeW: 0.44, hull: 'round', rear: false, spinRate: 1, sweep: 0, guns: [], blurb: '' }, o);
+  groups: null, spikes: 0, spikeW: 0.44, hull: 'round', rear: false, spinRate: 1, sweep: 0, bodyIn: 1, pierce: false, rammer: false, boost: false, guns: [], blurb: '' }, o);
 const TH = 2 * Math.PI / 3;
 const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i * 2 * Math.PI / n));   // n guns spaced evenly around the tank
 // two pairs of small rear cannons; their recoil pushes the tank forward
@@ -167,7 +328,7 @@ const CLASSES = {
                          G({ w0: 0.55, w1: 1.15, len: 1.65, br: 0.3, dmg: 0.5, spread: 0.2 })] }),
   scatter:  CL({ name: 'Scatter', fireRate: 0.85, decay: 1.4, blurb: 'Fires 3 small pellets at once',
                   guns: [G({ w0: 0.7, w1: 1.25, len: 1.55, br: 0.2, dmg: 0.5, fan: [-0.22, 0, 0.22], spread: 0.05 })] }),
-  longshot: CL({ name: 'Longshot', fireRate: 0.6, dmg: 1.8, bSpeed: 1.1, blurb: 'Very long, very hard-hitting',
+  longshot: CL({ name: 'Sniper', fireRate: 0.3, dmg: 1.8, bSpeed: 1.1, pierce: true, blurb: 'Slow, heavy shots that pierce',
                   guns: [G({ w0: 0.5, w1: 0.5, len: 3.1, br: 0.3 })] }),
   caltrop:  CL({ name: 'Spiker', fireRate: 0.8, hull: 'square', botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes that hurt on touch',
                   guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
@@ -180,18 +341,18 @@ const CLASSES = {
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.7, dmg: 0.9 })] }),
 
   // ---- third evolutions (level 50)
-  penta:    CL({ name: 'Penta Burst', fireRate: 1.4, dmg: 0.5, groups: [[0], [1, 4], [2, 3]], rear: true, blurb: 'Five guns around the tank',
-                  guns: ring(5, a => G({ ang: a, w0: 0.5, w1: 0.5, len: 1.8, br: 0.24 })) }),
+  penta:    CL({ name: 'Penta Burst', fireRate: 1.4, dmg: 0.5, blurb: 'Five guns fanned across the front',
+                  guns: [-0.8, -0.4, 0, 0.4, 0.8].map(a => G({ ang: a, w0: 0.4, w1: 0.4, len: 1.85, br: 0.22 })) }),
   quad:     CL({ name: 'Quad-Star', fireRate: 1.0, dmg: 0.79, rear: true, blurb: 'Four guns, one every 90 degrees',
                   guns: ring(4, a => G({ ang: a, w0: 0.62, w1: 0.62, len: 1.8, br: 0.34 })) }),
   triTwin:  CL({ name: 'Tri-Twin', fireRate: 1.3, dmg: 0.66, groups: [[0, 2, 4], [1, 3, 5]], rear: true, blurb: 'Three twin-gun pods',
                   guns: [0, TH, -TH].flatMap(a => [G({ ang: a, off: -0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 }), G({ ang: a, off: 0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 })]) }),
-  shotgun:  CL({ name: 'Blunderbuss', fireRate: 0.8, decay: 1.3, spread: 0.06, blurb: 'Five-barrel shotgun blast',
+  shotgun:  CL({ name: 'Shotgun', fireRate: 0.8, decay: 1.3, spread: 0.17, blurb: 'Five-barrel shotgun blast',
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.95, br: 0.28, dmg: 0.5 }),
                          G({ off: -0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }), G({ off: 0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }),
                          G({ off: -0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 }), G({ off: 0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 })] }),
-  spammer:  CL({ name: 'Hailstorm', fireRate: 2.6, dmg: 0.3, decay: 1.3, spread: 0.2, groups: [[0], [1]], blurb: 'Endless tiny bullets',
-                  guns: [G({ off: -0.3, w0: 0.4, w1: 0.55, len: 1.75, br: 0.17 }), G({ off: 0.3, w0: 0.4, w1: 0.55, len: 1.75, br: 0.17 })] }),
+  spammer:  CL({ name: 'Hailstorm', fireRate: 2.6, dmg: 0.3, decay: 1.3, spread: 0.2, blurb: 'Endless tiny bullets',
+                  guns: [G({ w0: 0.75, w1: 1.0, len: 2.15, br: 0.17 })] }),
   rail:     CL({ name: 'Railgun', fireRate: 0.42, dmg: 2.4, bSpeed: 1.25, blurb: 'Huge, slow, devastating shots',
                   guns: [G({ w0: 0.45, w1: 0.45, len: 3.6, br: 0.3 })] }),
   doubleSpiker: CL({ name: 'Double Spiker', fireRate: 1.3, dmg: 2.2, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05,
@@ -201,8 +362,9 @@ const CLASSES = {
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.9, br: 0.36 }), ...boosters(0.6, 0.3)] }),
   urchin:   CL({ name: 'Urchin', body: 1.7, speed: 1.08, cr: 1.7, hpMul: 1.7, spikes: 20, spikeW: 0.11, blurb: '20 long spikes' }),
   shuriken: CL({ name: 'Shuriken', body: 1.6, speed: 1.15, cr: 1.7, hpMul: 1.2, spikes: 4, spikeW: 0.55, sweep: 0.55, spinRate: 3.5, blurb: 'Blades spinning at insane speed' }),
-  booster:  CL({ name: 'Thruster', speed: 1.15, body: 1.2, hpMul: 1.3, blurb: 'Wedge head, rear boosters',
-                  guns: [G({ w0: 1.25, w1: 0.4, len: 1.7, br: 0.34 }), ...boosters(0.75, 0.3)] }),
+  booster:  CL({ name: 'Plower', speed: 1.15, body: 1.2, hpMul: 1.3, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.7,
+                  blurb: 'Plough armour shoves things aside, rear boosters',
+                  guns: boosters(0.75, 0.3) }),
 };
 // Balance tuning from duel testing: level-25 evolutions at equal level and stats.
 Object.assign(CLASSES.mist,     { fireRate: 0.95 });
@@ -211,20 +373,21 @@ Object.assign(CLASSES.triStar,  { dmg: 0.88, fireRate: 1.0 });
 Object.assign(CLASSES.twinPair, { dmg: 0.7 });
 Object.assign(CLASSES.sprint,   { speed: 1.0, dmg: 0.9 });
 Object.assign(CLASSES.scatter,  { fireRate: 1.0, dmg: 1.1 });
-Object.assign(CLASSES.longshot, { dmg: 1.5 });
+Object.assign(CLASSES.longshot, { dmg: 1.5, fireRate: 0.3 });
 Object.assign(CLASSES.caltrop,  { fireRate: 1.3, dmg: 2.4, hpMul: 1.5, body: 1.5, speed: 1.05 });
 Object.assign(CLASSES.deca,     { body: 1.5, hpMul: 1.3 });
 Object.assign(CLASSES.buzzsaw,  { body: 1.7, hpMul: 1.7, speed: 1.05 });
 Object.assign(CLASSES.hybrid,   { body: 1.4, hpMul: 1.4, fireRate: 1.2, dmg: 1.3 });
 // Upgrade nerfs: these stat upgrades are only 0.85x as effective on these evolutions.
 Object.assign(CLASSES.mist,     { statMul: { bDmg: 0.85 } });
-Object.assign(CLASSES.longshot, { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.longshot, { statMul: { reload: 0.7 } });
 Object.assign(CLASSES.twinPair, { statMul: { reload: 0.85 } });
 Object.assign(CLASSES.triStar,  { statMul: { bDmg: 0.85 } });
 Object.assign(CLASSES.sprint,   { statMul: { reload: 0.85 } });
-Object.assign(CLASSES.caltrop,  { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.caltrop,  { statMul: { reload: 0.7, bSpeed: 0 } });
 Object.assign(CLASSES.hybrid,   { statMul: { bDmg: 0.85 } });
-for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 } });   // Spike Damage
+for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 }, bodyIn: 0.7 });
+Object.assign(CLASSES.shredder, { armor: 0.8 });   // Spike Damage
 const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank'];
 const EVO3 = {
   double:   ['fanTrio', 'triStar', 'twinPair'],
@@ -239,7 +402,6 @@ const EVO4 = {
   twinPair: ['quad', 'triTwin'],
   mist:     ['shotgun', 'spammer'],
   scatter:  ['shotgun', 'spammer'],
-  longshot: ['rail'],
   caltrop:  ['doubleSpiker'],
   sprint:   ['rocket'],
   deca:     ['urchin'],
@@ -247,18 +409,20 @@ const EVO4 = {
   hybrid:   ['booster'],
 };
 // Level-50 balance tuning (duel tests at equal level and stats).
-Object.assign(CLASSES.penta,        { groups: null, dmg: 0.91, fireRate: 1.3 });
+Object.assign(CLASSES.penta,        { groups: null, dmg: 0.55, fireRate: 1.3 });
 Object.assign(CLASSES.quad,         { dmg: 0.88, fireRate: 1.3 });
 Object.assign(CLASSES.triTwin,      { dmg: 0.88 });
-Object.assign(CLASSES.shotgun,      { fireRate: 0.52 });
+Object.assign(CLASSES.shotgun,      { fireRate: 0.46 });
 Object.assign(CLASSES.spammer,      { dmg: 0.45 });
 Object.assign(CLASSES.doubleSpiker, { hpMul: 1.8, body: 1.8, dmg: 3.0 });
-Object.assign(CLASSES.booster,      { hpMul: 0.95, speed: 1.0 });
+Object.assign(CLASSES.booster,      { hpMul: 1.75, body: 1.7, speed: 1.3 });
 Object.assign(CLASSES.urchin,       { hpMul: 1.0, body: 0.95 });
 Object.assign(CLASSES.shuriken,     { hpMul: 0.9, body: 0.95 });
 Object.assign(CLASSES.rocket,       { speed: 1.08 });
 Object.assign(CLASSES.rail,         { fireRate: 0.45 });
-const isRammer = t => CLASSES[t.cls].guns.length === 0;   // gunless tanks have to ram things
+Object.assign(CLASSES.doubleSpiker, { statMul: { reload: 0.7, bSpeed: 0 } });
+Object.assign(CLASSES.quad,         { statMul: { reload: 0.85 } });
+const isRammer = t => CLASSES[t.cls].rammer || CLASSES[t.cls].guns.length === 0;   // gunless tanks have to ram things
 // The evolutions you can move to next, and the level they unlock at.
 function nextEvolutions(t) {
   if (t.cls === 'basic') return { list: EVOLUTIONS, req: EVOLVE_LEVEL };
@@ -349,7 +513,7 @@ const freeSpot = (x, y, r) => !WALLS.some(w => hitRect(x, y, r + 10, w));
 
 /* ------------------------------------------------------------------- state */
 const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
 let W = 0, H = 0, dpr = 1, ui = 1;
 let tanks = [], bullets = [], squares = [], fx = [], traps = [];
 let player = null;
@@ -396,7 +560,7 @@ function recalc(t) {
   t.maxHp = (35 + 2 * (t.level - 1) + 20 * s.maxHp) * CLASSES[t.cls].hpMul;
   if (old > 0) t.hp *= t.maxHp / old;
   t.reloadTime = 0.6 * Math.pow(0.9, eff('reload'));
-  t.bulletSpeed = 600 + 85 * 0.75 * s.bSpeed;   // bullet speed stat is 0.75x as strong
+  t.bulletSpeed = 600 + 85 * 0.55 * eff('bSpeed');   // bullet speed stat is weak on purpose
   t.bulletDmg = 7 * (1 + 0.3 * eff('bDmg'));
   t.bulletHp = 2 + 2 * s.bHealth;
   t.bodyDps = 20 * (1 + 0.4 * s.body);
@@ -526,9 +690,9 @@ function shoot(t) {
     const px = t.x + c * len - sn * lat, py = t.y + sn * len + c * lat;
     const sp = g.spread !== undefined ? g.spread : t.spread;
     if (g.trap) {
-      const sa = a + (sp ? rand(-sp, sp) : 0), hp = t.bulletHp * 2.5;
+      const sa = a + (sp ? rand(-sp, sp) : 0), hp = t.bulletHp * 2.5 * (1 + 0.25 * t.st.bSpeed);
       traps.push({ x: px, y: py, vx: Math.cos(sa) * t.bulletSpeed * 0.6, vy: Math.sin(sa) * t.bulletSpeed * 0.6,
-        r: t.r * 0.42, hp, maxHp: hp, dmg: t.bulletDmg * g.dmg, owner: t, color: t.color, life: 14, rot: rand(0, 6.28), hitT: 0, dead: false });
+        r: t.r * 0.42, hp, maxHp: hp, dmg: t.bulletDmg * g.dmg, owner: t, color: t.color, life: 14 + 2 * t.st.bSpeed, rot: rand(0, 6.28), hitT: 0, dead: false });
       let n = 0;   // keep at most 14 per tank, oldest go first
       for (let k = traps.length - 1; k >= 0; k--) if (traps[k].owner === t && !traps[k].dead && ++n > 14) traps[k].dead = true;
     } else {
@@ -539,6 +703,7 @@ function shoot(t) {
           vx: Math.cos(sa) * t.bulletSpeed, vy: Math.sin(sa) * t.bulletSpeed,
           r: t.r * g.br, dmg: t.bulletDmg * g.dmg, hp: t.bulletHp,
           owner: t, color: t.color, life: t.bulletLife, dead: false,
+          pierce: C.pierce, pb: t.st.bHealth, hit: C.pierce ? new Set() : null,
         });
       }
     }
@@ -611,10 +776,12 @@ function bulletClash() {
         if (o.i <= b.i || o.dead || o.owner === b.owner) continue;
         const rr = b.r + o.r;
         if ((b.x - o.x) ** 2 + (b.y - o.y) ** 2 >= rr * rr) continue;
-        const hb = o.dmg * CLASH, ho = b.dmg * CLASH;
-        b.hp -= hb; o.hp -= ho;
-        if (b.hp <= 0) killBullet(b);
-        if (o.hp <= 0) killBullet(o);
+        const bp = b.pierce, op = o.pierce;
+        if ((bp && b.hit.has(o)) || (op && o.hit.has(b))) continue;
+        if (bp) { b.hit.add(o); b.pb -= PIERCE_COST.bullet; } else b.hp -= o.dmg * CLASH;
+        if (op) { o.hit.add(b); o.pb -= PIERCE_COST.bullet; } else o.hp -= b.dmg * CLASH;
+        if (bp ? b.pb <= 0 : b.hp <= 0) killBullet(b);
+        if (op ? o.pb <= 0 : o.hp <= 0) killBullet(o);
       }
     }
   }
@@ -684,7 +851,8 @@ function botThink(t) {
     if (d < range && d / range < bs) { bs = d / range; best = o; }
   }
   const hpf = t.hp / t.maxHp;
-  const scared = !!best && (hpf < P.fleeHp || best.level > t.level + P.fleeLvl);
+  const weak = !!best && best.hp / best.maxHp < 0.1;   // go in for the kill when the enemy is nearly dead
+  const scared = !!best && !weak && (hpf < P.fleeHp || best.level > t.level + P.fleeLvl);
   const okShape = s => !s.dead && s.hp <= 40 + t.level * 12;   // skip shapes far too tough for us
   ai.target = null; ai.mode = 'wander';
 
@@ -795,11 +963,21 @@ function botControl(t, dt) {
     if (!camping && d < 120) { const p = randomFreePos(40); ai.wx = p.x; ai.wy = p.y; }
   }
 
+  // running away (or badly hurt): keep clear of shapes so their contact damage can't finish us off
+  if (ai.mode === 'flee' || t.hp / t.maxHp < 0.3) {
+    let ax = 0, ay = 0;
+    for (const s of squares) {
+      if (s.dead) continue;
+      const dx = t.x - s.x, dy = t.y - s.y, lim = t.cr + s.r + 90, d2 = dx * dx + dy * dy;
+      if (d2 < lim * lim) { const d = Math.sqrt(d2) || 1, k = (lim - d) / lim * 2.4; ax += dx / d * k; ay += dy / d * k; }
+    }
+    mx += ax; my += ay;
+  }
   [mx, my] = steer(t, mx, my, goal);
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
 
-  if (isRammer(t)) maxRange = 0;
+  if (isRammer(t)) maxRange = CLASSES[t.cls].boost ? 500 : 0;
   let fire = false;
   if (tx !== null) {
     const farming = ai.mode === 'farm';
@@ -921,6 +1099,13 @@ function tick(dt) {
       if (s.dead) continue;
       const rr = b.r + s.r;
       if ((b.x - s.x) ** 2 + (b.y - s.y) ** 2 < rr * rr) {
+        if (b.pierce) {   // sniper bullets pass through, once per object
+          if (b.hit.has(s)) continue;
+          b.hit.add(s); s.hp -= b.dmg; s.hitT = 0.12; b.pb -= PIERCE_COST[s.type];
+          if (s.hp <= 0) killSquare(s, b.owner);
+          if (b.pb <= 0) { killBullet(b); break; }
+          continue;
+        }
         s.hp -= b.dmg; s.hitT = 0.12;
         s.vx += b.vx * 0.05; s.vy += b.vy * 0.05;
         b.hp -= s.cost;
@@ -938,6 +1123,7 @@ function tick(dt) {
       const rr = b.r + t.r;
       if ((b.x - t.x) ** 2 + (b.y - t.y) ** 2 < rr * rr) {
         t.vx += b.vx * 0.01; t.vy += b.vy * 0.01;
+        if (b.pierce) { hurtTank(t, b.dmg * CLASSES[t.cls].armor * t.armorX, b.owner, null); killBullet(b); break; }
         b.hp -= t.bodyCost;
         hurtTank(t, b.dmg * CLASSES[t.cls].armor * t.armorX, b.owner, null);
         if (b.hp <= 0) { killBullet(b); break; }
@@ -973,6 +1159,21 @@ function tick(dt) {
     }
   }
 
+  // spikes hurt shapes (and get worn down by them)
+  for (const p of traps) {
+    if (p.dead) continue;
+    for (const s of squares) {
+      if (s.dead) continue;
+      const rr = p.r * 1.2 + s.r;
+      if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < rr * rr) {
+        s.hp -= p.dmg * 1.5 * dt; s.hitT = 0.1;
+        p.hp -= s.dps * 0.4 * dt; p.hitT = 0.1;
+        if (s.hp <= 0) killSquare(s, p.owner);
+        if (p.hp <= 0) { p.dead = true; break; }
+      }
+    }
+  }
+
   // tanks vs squares
   for (const t of tanks) {
     if (!t.alive) continue;
@@ -982,12 +1183,12 @@ function tick(dt) {
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
-      const sh = s.type === 'pent' ? 0.35 : 0.65;
+      const sh = CLASSES[t.cls].hull === 'plow' ? 0.92 : (s.type === 'pent' ? 0.35 : 0.65);
       s.x += nx * ov * sh; s.y += ny * ov * sh;
       t.x -= nx * ov * (1 - sh); t.y -= ny * ov * (1 - sh);
       s.vx += nx * ov * 6 * sh; s.vy += ny * ov * 6 * sh;
       s.hp -= t.bodyDps * dt; s.hitT = 0.1;
-      hurtTank(t, s.dps * dt, null, SHAPE_NAME[s.type]);
+      hurtTank(t, s.dps * dt * CLASSES[t.cls].bodyIn, null, SHAPE_NAME[s.type]);
       if (s.hp <= 0) killSquare(s, t);
       if (!t.alive) break;
     }
@@ -1008,7 +1209,7 @@ function tick(dt) {
       b.x += nx * ov * 0.5; b.y += ny * ov * 0.5;
       a.vx -= nx * ov * 5; a.vy -= ny * ov * 5;
       b.vx += nx * ov * 5; b.vy += ny * ov * 5;
-      const da = b.bodyDps * dt, db = a.bodyDps * dt;
+      const da = b.bodyDps * dt * CLASSES[a.cls].bodyIn, db = a.bodyDps * dt * CLASSES[b.cls].bodyIn;
       hurtTank(a, da, b, null);
       hurtTank(b, db, a, null);
     }
@@ -1133,6 +1334,17 @@ function drawTank(o, alpha, sc) {
     ctx.restore();
   });
 
+  if (C.hull === 'plow') {
+    const lw = ctx.lineWidth, pw = r * 0.62;
+    ctx.lineCap = 'round';
+    for (const sd of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(r * 1.4, sd * r * 0.08); ctx.lineTo(r * 0.25, sd * r * 1.12);
+      ctx.strokeStyle = bs; ctx.lineWidth = pw; ctx.stroke();
+      ctx.strokeStyle = bf; ctx.lineWidth = Math.max(1, pw - 2 * lw); ctx.stroke();
+    }
+    ctx.lineCap = 'butt'; ctx.lineWidth = lw;
+  }
+
   // hull
   ctx.fillStyle = f; ctx.strokeStyle = s;
   if (C.hull === 'square') polyPath(4, r * 1.32, -Math.PI / 4, r * 0.2);
@@ -1191,7 +1403,7 @@ function drawWorld() {
   ctx.beginPath();
   for (let x = Math.ceil(x0 / GRID) * GRID; x <= x1; x += GRID) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
   for (let y = Math.ceil(y0 / GRID) * GRID; y <= y1; y += GRID) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.25 / cam.s; ctx.stroke();
+  ctx.strokeStyle = GRIDCOL; ctx.lineWidth = 1.25 / cam.s; ctx.stroke();
 
   // arena edge + wall blocks
   ctx.lineJoin = 'round'; ctx.strokeStyle = WALL_LINE; ctx.lineWidth = 6;
@@ -1284,7 +1496,7 @@ function drawHUD(dt) {
   // minimap
   const ms = 130 * u, mx0 = W - 16 * u - ms, my0 = H - 16 * u - ms;
   ctx.save();
-  rr(mx0, my0, ms, ms, 5 * u); ctx.fillStyle = 'rgba(213,216,220,0.88)'; ctx.fill();
+  rr(mx0, my0, ms, ms, 5 * u); ctx.fillStyle = MINI_BG; ctx.fill();
   ctx.lineWidth = 3 * u; ctx.strokeStyle = WALL_LINE; ctx.stroke();
   ctx.fillStyle = WALL_FILL;
   for (const w of WALLS) ctx.fillRect(mx0 + w.x / ARENA * ms, my0 + w.y / ARENA * ms, Math.max(2, w.w / ARENA * ms), Math.max(2, w.h / ARENA * ms));
@@ -1313,7 +1525,7 @@ function drawHUD(dt) {
       rr(sx, ry + 4 * u, sw, rowH - 8 * u, (rowH - 8 * u) / 2);
       ctx.fillStyle = k < t.st[s.key] ? s.color : 'rgba(255,255,255,0.13)'; ctx.fill();
     }
-    text((isRammer(t) && SPIKE_NAMES[s.key]) || s.name, x0 + 13 * u, ry + rowH / 2 + 1, 12.5 * u, 'left');
+    text((!CLASSES[t.cls].guns.length && SPIKE_NAMES[s.key]) || (s.key === 'bSpeed' && CLASSES[t.cls].guns.some(g => g.trap) ? 'Spike Health' : s.name), x0 + 13 * u, ry + rowH / 2 + 1, 12.5 * u, 'left');
     text(`[${i + 1}]`, x0 + 6 * u + (MAX_STAT - 0.5) * seg, ry + rowH / 2 + 1, 11.5 * u, 'center');
     if (t.points > 0 && t.st[s.key] < MAX_STAT) {
       const bx = x0 + rw + 17 * u, by = ry + rowH / 2;
@@ -1347,7 +1559,7 @@ function drawHUD(dt) {
   // Evolutions button (top left) and the admin / test button (bottom right, left of the minimap)
   evoBtn.x = 16 * u; evoBtn.y = 10 * u; evoBtn.w = 140 * u; evoBtn.h = 28 * u;
   adminBtn.w = 140 * u; adminBtn.h = 28 * u; adminBtn.x = mx0 - 12 * u - adminBtn.w; adminBtn.y = my0 + ms - adminBtn.h;
-  for (const [b, label] of [[evoBtn, 'Evolutions  [Q]'], [adminBtn, 'Admin: +1 Lvl']]) {
+  for (const [b, label] of [[evoBtn, `Evolutions  [${keyLabel(bindOf('evo'))}]`], [adminBtn, 'Admin: +1 Lvl']]) {
     rr(b.x, b.y, b.w, b.h, 8 * u);
     ctx.fillStyle = inRect(b) ? '#5c636c' : 'rgba(61,66,72,0.88)'; ctx.fill();
     ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
@@ -1380,6 +1592,10 @@ function drawHUD(dt) {
     });
   }
 
+  if (leaving) {
+    text(`Returning to menu in ${Math.ceil(leaving.t)}s`, cx, 62 * u, 24 * u, 'center', '#ffe66d');
+    text(leaving.warn || `Stand still and avoid damage. ${keyLabel(bindOf('pause'))} cancels.`, cx, 90 * u, 14 * u);
+  }
   if (autoFire) text('Auto-fire on', cx, 36 * u, 20 * u);
   if (autoSpin) text('Auto-rotate on', cx, (autoFire ? 62 : 36) * u, 20 * u);
 }
@@ -1404,7 +1620,7 @@ function render(dt) {
   drawHUD(dt);
 
   // white ring instead of the system cursor
-  const playing = player && player.alive;
+  const playing = player && player.alive && !menuOpen;
   canvas.style.cursor = playing ? 'none' : 'default';
   if (playing) {
     ctx.save();
@@ -1416,54 +1632,296 @@ function render(dt) {
   }
 }
 
-/* -------------------------------------------------------------------- input */
-const menuEl = document.getElementById('menu');
-const deadEl = document.getElementById('dead');
-const nameEl = document.getElementById('name');
+/* -------------------------------------------------------------------- menus */
+const $ = id => document.getElementById(id);
+const menuEl = $('menu'), deadEl = $('dead'), nameEl = $('name');
+const SCREENS = ['main', 'play', 'index', 'settings', 'login', 'pause'];
+let curScreen = 'main', backTo = 'main', inGame = false, menuOpen = true, mode = 'arena', leaving = null;
+const isPaused = () => inGame && mode === 'arena' && menuOpen;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+};
 
-try { nameEl.value = localStorage.getItem('tankioName') || ''; } catch (e) { /* storage unavailable */ }
+/* ---- settings (theme + keybinds) */
+const BIND_DEFS = [['autoFire', 'Auto fire', 'KeyE'], ['autoSpin', 'Auto rotate', 'KeyR'], ['evo', 'Evolutions menu', 'KeyQ'], ['pause', 'Pause / menu', 'Escape']];
+const RESERVED = /^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space|Digit[1-8])$/;
+let settings = Object.assign({ theme: 'light', binds: {} }, store.get('tankioSettings', {}));
+function bindOf(k) { return settings.binds[k] || BIND_DEFS.find(d => d[0] === k)[2]; }
+function keyLabel(c) { return c.replace(/^Key|^Digit/, '').replace('Escape', 'Esc').replace('Arrow', '').replace('Backquote', '`'); }
+function saveSettings() { store.set('tankioSettings', settings); }
+function applyTheme() {
+  const dark = settings.theme === 'dark';
+  document.body.classList.toggle('dark', dark);
+  if (dark) { FLOOR = '#262a31'; WALL_FILL = '#3d434d'; WALL_LINE = '#101317'; GRIDCOL = 'rgba(255,255,255,0.065)'; MINI_BG = 'rgba(38,42,49,0.9)'; }
+  else { FLOOR = '#d5d8dc'; WALL_FILL = '#9a9ea3'; WALL_LINE = '#4a4f55'; GRIDCOL = 'rgba(255,255,255,0.4)'; MINI_BG = 'rgba(213,216,220,0.88)'; }
+}
+let listening = null;
+function buildSettings() {
+  document.querySelectorAll('#theme-seg button').forEach(b => b.classList.toggle('on', b.dataset.theme === settings.theme));
+  $('binds').innerHTML = BIND_DEFS.map(([k, label]) =>
+    `<div class="brow"><span>${label}</span><button class="keybtn${listening === k ? ' listen' : ''}" data-bind="${k}">${listening === k ? 'Press a key...' : keyLabel(bindOf(k))}</button></div>`).join('');
+  document.querySelectorAll('#binds button').forEach(b => b.addEventListener('click', () => { listening = b.dataset.bind; $('bind-note').textContent = ''; $('bind-note').className = 'note'; buildSettings(); }));
+}
+function assignBind(k, code) {
+  if (RESERVED.test(code)) { $('bind-note').textContent = 'That key is used for movement, firing or upgrades.'; $('bind-note').className = 'note err'; return; }
+  const other = BIND_DEFS.find(d => d[0] !== k && bindOf(d[0]) === code);
+  if (other) settings.binds[other[0]] = bindOf(k);   // swap so no two actions share a key
+  settings.binds[k] = code;
+  saveSettings(); $('bind-note').textContent = ''; 
+}
+document.querySelectorAll('#theme-seg button').forEach(b => b.addEventListener('click', () => { settings.theme = b.dataset.theme; saveSettings(); applyTheme(); buildSettings(); }));
+$('bind-reset').addEventListener('click', () => { settings.binds = {}; listening = null; saveSettings(); buildSettings(); });
+applyTheme();
+
+/* ---- screens */
+function showScreen(name) {
+  curScreen = name; menuOpen = true; menuEl.style.display = 'flex'; listening = null;
+  for (const n of SCREENS) $('s-' + n).classList.toggle('on', n === name);
+  if (name === 'main') buildMain(); else if (name === 'play') buildPlay(); else if (name === 'index') buildIndex();
+  else if (name === 'settings') buildSettings(); else if (name === 'login') buildLogin(); else if (name === 'pause') buildPause();
+}
+function hideMenu() { menuOpen = false; menuEl.style.display = 'none'; listening = null; for (const k in keys) keys[k] = false; }
+function openSub(name) { backTo = inGame ? 'pause' : 'main'; showScreen(name); }
+function buildMain() {
+  $('b-login').textContent = user ? user.username : 'Log in';
+  $('m-user').textContent = user ? 'Signed in - your name tag defaults to ' + user.username : '';
+}
+function buildPause() {
+  $('pause-title').textContent = mode === 'arena' ? 'Paused' : 'Menu';
+  $('pz-note').textContent = mode === 'arena' ? 'The bot arena is paused while this menu is open.' : 'The game keeps running while this menu is open.';
+}
+function buildPlay() {
+  const sv = store.get(saveKey(), null);
+  $('play-note').textContent = sv ? `Saved progress: level ${sv.level}. You'll come back as a basic tank with your XP.` : '';
+  $('play-note').className = 'note';
+  nameEl.value = store.get('tankioName', '') || (user ? user.username : '');
+  $('mode-arena').classList.toggle('on', mode === 'arena'); $('mode-ffa').classList.toggle('on', mode === 'ffa');
+}
+$('b-play').addEventListener('click', () => showScreen('play'));
+$('b-index').addEventListener('click', () => openSub('index'));
+$('b-settings').addEventListener('click', () => openSub('settings'));
+$('b-login').addEventListener('click', () => { backTo = 'main'; showScreen('login'); });
+for (const id of ['p-back', 'l-back']) $(id).addEventListener('click', () => showScreen('main'));
+for (const id of ['i-back', 'st-back']) $(id).addEventListener('click', () => showScreen(backTo));
+$('pz-index').addEventListener('click', () => openSub('index'));
+$('pz-settings').addEventListener('click', () => openSub('settings'));
+$('pz-resume').addEventListener('click', hideMenu);
+$('pz-leave').addEventListener('click', () => { leaving = { t: 10, warn: '' }; hideMenu(); });
+$('mode-arena').addEventListener('click', () => { mode = 'arena'; buildPlay(); });
+$('mode-ffa').addEventListener('click', () => { mode = 'ffa'; buildPlay(); $('play-note').textContent = 'FFA online needs a game server, and this page has none yet. Only the offline bot arena can be played right now.'; $('play-note').className = 'note err'; });
+$('p-go').addEventListener('click', playGo);
+nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') playGo(); });
+function playGo() {
+  if (mode !== 'arena') { $('mode-ffa').click(); return; }
+  startPlay();
+}
+
+/* ---- tank index */
+function classFrom(key) {
+  const f = [];
+  if (EVOLUTIONS.includes(key)) f.push('Tank');
+  for (const tbl of [EVO3, EVO4]) for (const [par, list] of Object.entries(tbl)) if (list.includes(key)) f.push(CLASSES[par].name);
+  return [...new Set(f)];
+}
+function chipsFor(C) {
+  const o = [], f = (label, v, upGood) => { if (Math.abs(v - 1) > 0.001) o.push([`${label} x${+v.toFixed(2)}`, (upGood ? v > 1 : v < 1) ? 'up' : 'down']); };
+  f('Fire rate', C.fireRate, true); f('Damage', C.dmg, true); f('Bullet speed', C.bSpeed, true); f('Body damage', C.body, true);
+  f('Speed', C.speed, true); f('Health', C.hpMul, true); f('Bullet life', 1 / C.decay, true); f('Bullet damage taken', C.armor, false); f('Contact damage taken', C.bodyIn, false);
+  if (C.pierce) o.push(['Pierces', 'up']);
+  if (C.guns.some(g => g.trap)) o.push(['Drops spikes', 'up']);
+  if (!C.guns.length) o.push(['No gun', 'down']);
+  if (C.hull === 'plow') o.push(['Rear boosters', 'up']);
+  return o.map(([t, c]) => `<span class="chip ${c}">${t}</span>`).join('');
+}
+function renderIcon(cv, cls) {
+  const old = ctx; ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(2, 0, 0, 2, 0, 0);
+  const r = 12;
+  drawTank({ x: 42 - (CLASSES[cls].guns.length && cls === 'longshot' ? 6 : 0), y: 42, r, angle: 0, color: PLAYER_COLOR, cls, spin: 0.35, hitT: 0, icon: true, recoils: [] }, 1, 1);
+  ctx = old;
+}
+function buildIndex() {
+  const tiers = [
+    { name: 'Starter', req: 1, keys: ['basic'], color: '#8f969f' },
+    { name: 'First evolutions', req: EVOLVE_LEVEL, keys: EVOLUTIONS, color: '#2ec4b6' },
+    { name: 'Second evolutions', req: EVOLVE2_LEVEL, keys: [...new Set(Object.values(EVO3).flat())], color: '#ff9a3c' },
+    { name: 'Third evolutions', req: EVOLVE3_LEVEL, keys: [...new Set(Object.values(EVO4).flat())], color: '#a76bf0' },
+  ];
+  $('idx-body').innerHTML = tiers.map(t => `<div class="tier"><h4>${t.name} <span class="pill" style="background:${t.color}">Level ${t.req}</span></h4><div class="grid">` +
+    t.keys.map(k => { const C = CLASSES[k], fr = classFrom(k);
+      return `<div class="tcard" style="--tc:${t.color}"><canvas width="168" height="168" data-cls="${k}"></canvas><div><div class="nm">${C.name}</div>` +
+        `<div class="bl">${C.blurb || 'The basic tank'}</div>${fr.length ? `<div class="fr">From: ${fr.join(', ')}</div>` : ''}<div class="chips">${chipsFor(C)}</div></div></div>`; }).join('') +
+    `</div></div>`).join('');
+  document.querySelectorAll('#idx-body canvas').forEach(cv => renderIcon(cv, cv.dataset.cls));
+}
+
+/* ---- accounts (stored on this device only) */
+const USERS_KEY = 'tankioUsers', SESS_KEY = 'tankioSession';
+let user = null;
+const getUsers = () => store.get(USERS_KEY, []);
+const setUsers = u => store.set(USERS_KEY, u);
+function loadSession() { const n = store.get(SESS_KEY, null); user = n ? (getUsers().find(u => u.username.toLowerCase() === String(n).toLowerCase()) || null) : null; }
+async function hashPw(pw, salt) {
+  const str = salt + ':' + pw;
+  if (window.crypto && crypto.subtle) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // fallback when SubtleCrypto isn't available
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+const newSalt = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+const say = (id, msg, cls) => { const e = $(id); e.textContent = msg; e.className = 'note ' + (cls || ''); };
+function buildLogin() {
+  $('pane-acct').style.display = user ? '' : 'none';
+  $('pane-auth').style.display = user ? 'none' : '';
+  if (user) { $('acct-name').textContent = user.username; $('acct-mail').textContent = user.email; }
+}
+function authTab(which) {
+  $('tab-su').classList.toggle('on', which === 'su'); $('tab-li').classList.toggle('on', which === 'li');
+  $('f-su').style.display = which === 'su' ? '' : 'none';
+  $('f-li').style.display = which === 'li' ? '' : 'none';
+  $('f-fp').style.display = which === 'fp' ? '' : 'none';
+  if (which === 'fp') { $('tab-su').classList.remove('on'); $('tab-li').classList.add('on'); }
+}
+$('tab-su').addEventListener('click', () => authTab('su'));
+$('tab-li').addEventListener('click', () => authTab('li'));
+$('forgot').addEventListener('click', () => { say('fp-msg', ''); $('fp-new').style.display = 'none'; authTab('fp'); });
+$('fp-back').addEventListener('click', () => authTab('li'));
+document.querySelectorAll('.eye').forEach(b => b.addEventListener('click', () => {
+  const grp = b.dataset.grp, show = !b.classList.contains('show');
+  document.querySelectorAll(`.eye[data-grp="${grp}"]`).forEach(e => e.classList.toggle('show', show));
+  document.querySelectorAll(`.eye[data-grp="${grp}"]`).forEach(e => { e.parentNode.querySelector('input').type = show ? 'text' : 'password'; });
+}));
+function signIn(u) { user = u; store.set(SESS_KEY, u.username); buildLogin(); buildMain(); }
+$('f-su').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('su-email').value.trim(), un = $('su-user').value.trim(), pw = $('su-pass').value, pw2 = $('su-pass2').value;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('su-msg', 'Enter a valid email address.', 'err');
+  if (un.length < 3 || un.length > 15) return say('su-msg', 'Username must be 3-15 characters.', 'err');
+  if (pw.length < 6) return say('su-msg', 'Password must be at least 6 characters.', 'err');
+  if (pw !== pw2) return say('su-msg', 'The passwords do not match.', 'err');
+  const users = getUsers();
+  if (users.some(u => u.email.toLowerCase() === email.toLowerCase())) return say('su-msg', 'That email already has an account.', 'err');
+  if (users.some(u => u.username.toLowerCase() === un.toLowerCase())) return say('su-msg', 'That username is taken.', 'err');
+  const salt = newSalt(), rec = { email, username: un, salt, hash: await hashPw(pw, salt) };
+  users.push(rec); setUsers(users); store.set('tankioName', un);
+  say('su-msg', ''); $('f-su').reset(); signIn(rec);
+});
+$('f-li').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = $('li-id').value.trim().toLowerCase(), pw = $('li-pass').value;
+  const rec = getUsers().find(u => u.email.toLowerCase() === id || u.username.toLowerCase() === id);
+  if (!rec || (await hashPw(pw, rec.salt)) !== rec.hash) return say('li-msg', 'Wrong email/username or password.', 'err');
+  store.set('tankioName', rec.username);
+  say('li-msg', ''); $('f-li').reset(); signIn(rec);
+});
+let resetFor = null;
+$('fp-send').addEventListener('click', () => {
+  const email = $('fp-email').value.trim().toLowerCase();
+  const rec = getUsers().find(u => u.email.toLowerCase() === email);
+  if (!rec) { $('fp-new').style.display = 'none'; return say('fp-msg', 'No account with that email on this device.', 'err'); }
+  resetFor = rec.email; $('fp-new').style.display = '';
+  say('fp-msg', "This page has no mail server, so it can't send an email. Accounts only live on this device, so you can set a new password here.", 'ok');
+});
+$('fp-save').addEventListener('click', async () => {
+  const pw = $('fp-pass').value, pw2 = $('fp-pass2').value;
+  if (pw.length < 6) return say('fp-msg', 'Password must be at least 6 characters.', 'err');
+  if (pw !== pw2) return say('fp-msg', 'The passwords do not match.', 'err');
+  const users = getUsers(), rec = users.find(u => u.email === resetFor);
+  if (!rec) return;
+  rec.salt = newSalt(); rec.hash = await hashPw(pw, rec.salt); setUsers(users);
+  $('fp-pass').value = ''; $('fp-pass2').value = ''; $('fp-new').style.display = 'none';
+  say('fp-msg', 'Password updated. You can log in now.', 'ok');
+});
+$('l-out').addEventListener('click', () => { user = null; store.del(SESS_KEY); buildLogin(); buildMain(); });
+loadSession(); buildMain();
+
+/* ---- progress: XP stays when you return to the menu, but you go back to the basic tank */
+const saveKey = () => 'tankioSave:' + (user ? user.username.toLowerCase() : 'guest');
+function saveProgress() {
+  if (!player || !player.alive) return;
+  store.set(saveKey(), { level: player.level, xp: player.xp, totalXp: player.totalXp });
+}
 
 function startPlay() {
-  const nm = (nameEl.value.trim() || 'unnamed').slice(0, 15);
-  try { localStorage.setItem('tankioName', nm); } catch (e) { /* ignore */ }
+  const nm = (nameEl.value.trim() || (user ? user.username : 'unnamed')).slice(0, 15);
+  store.set('tankioName', nm);
   tanks = tanks.filter(t => t !== player);
   player = makeTank(nm, PLAYER_COLOR, false);
+  const sv = store.get(saveKey(), null);
+  if (sv) {
+    player.level = sv.level; player.xp = sv.xp; player.totalXp = sv.totalXp; player.points = 0;
+    for (let L = 2; L <= sv.level; L++) if (givesPoint(L)) player.points++;
+    recalc(player); player.hp = player.maxHp;
+    store.del(saveKey());
+  }
   tanks.push(player);
   cam.x = player.x; cam.y = player.y;
   autoFire = false; autoSpin = false; showEvo = false; prevEvoAvail = false;
-  menuEl.style.display = 'none';
-  deadEl.style.display = 'none';
+  inGame = true; leaving = null;
+  hideMenu(); deadEl.style.display = 'none';
   nameEl.blur();
 }
 
-function showDeath(by) {
-  showEvo = false;
-  document.getElementById('deadMsg').textContent = `You were destroyed by ${by}`;
-  document.getElementById('deadStats').textContent = `Level ${player.level}  -  Kills ${player.kills}`;
-  deadEl.style.display = 'flex';
+function leaveStep(dt) {
+  if (!leaving || !player || !player.alive) return;
+  const moving = keys.up || keys.down || keys.left || keys.right;
+  if (moving || player.hitT > 0) { leaving.t = 10; leaving.warn = moving ? 'You moved - the timer restarted.' : 'You took damage - the timer restarted.'; }
+  else { leaving.t -= dt; if (leaving.t < 9) leaving.warn = ''; }
+  if (leaving.t <= 0) {
+    saveProgress(); leaving = null;
+    tanks = tanks.filter(t => t !== player); player = null; inGame = false; showEvo = false;
+    showScreen('main');
+  }
 }
 
-document.getElementById('play').addEventListener('click', startPlay);
-nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') startPlay(); });
-document.getElementById('cont').addEventListener('click', () => {
+function showDeath(by) {
+  showEvo = false; leaving = null;
+  store.del(saveKey());
+  $('deadMsg').textContent = `You were destroyed by ${by}`;
+  $('deadStats').textContent = `Level ${player.level}  -  Kills ${player.kills}`;
+  deadEl.style.display = 'flex';
+}
+$('cont').addEventListener('click', () => {
   deadEl.style.display = 'none';
-  menuEl.style.display = 'flex';
-  nameEl.focus();
+  tanks = tanks.filter(t => t !== player); player = null; inGame = false;
+  showScreen('main');
 });
 
+/* ---- keyboard */
 const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space',
 };
+function pauseKey() {
+  if (listening) { listening = null; buildSettings(); return; }
+  if (menuOpen) {
+    if (inGame) { if (curScreen === 'pause') hideMenu(); else showScreen('pause'); }
+    else if (curScreen !== 'main') showScreen(curScreen === 'index' || curScreen === 'settings' ? backTo : 'main');
+    return;
+  }
+  if (leaving) { leaving = null; return; }
+  if (showEvo) { showEvo = false; return; }
+  if (inGame && player && player.alive) showScreen('pause');
+}
 window.addEventListener('keydown', e => {
-  if (document.activeElement === nameEl) return;
+  if (listening) { e.preventDefault(); if (e.code === 'Escape' && bindOf('pause') !== 'Escape') { listening = null; buildSettings(); return; } assignBind(listening, e.code); listening = null; buildSettings(); return; }
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.code === 'Escape') { document.activeElement.blur(); pauseKey(); } return; }
+  if (e.code === bindOf('pause')) { e.preventDefault(); if (!e.repeat) pauseKey(); return; }
+  if (menuOpen) return;
   const k = KEYMAP[e.code];
   if (k) { keys[k] = true; e.preventDefault(); }
   if (e.repeat) return;
-  if (e.code === 'KeyE') autoFire = !autoFire;
-  if (e.code === 'KeyR') autoSpin = !autoSpin;
-  if (e.code === 'KeyQ' && player && player.alive) showEvo = !showEvo;
-  if (e.code === 'Escape') showEvo = false;
+  if (e.code === bindOf('autoFire')) autoFire = !autoFire;
+  if (e.code === bindOf('autoSpin')) autoSpin = !autoSpin;
+  if (e.code === bindOf('evo') && player && player.alive) showEvo = !showEvo;
   if (player && player.alive && /^Digit[1-8]$/.test(e.code)) upgrade(player, +e.code.slice(5) - 1);
 });
 window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
@@ -1501,10 +1959,14 @@ for (let i = 0; i < BOT_COUNT; i++) spawnBot();
 let last = performance.now(), acc = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
-  last = now; acc += dt;
+  last = now;
   let n = 0;
-  while (acc >= STEP && n < 6) { tick(STEP); acc -= STEP; n++; }
-  if (n >= 6) acc = 0;
+  if (isPaused()) acc = 0;   // the bot arena freezes while the menu is open
+  else {
+    acc += dt;
+    while (acc >= STEP && n < 6) { tick(STEP); leaveStep(STEP); acc -= STEP; n++; }
+    if (n >= 6) acc = 0;
+  }
   render(dt);
   requestAnimationFrame(frame);
 }
