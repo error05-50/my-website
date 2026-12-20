@@ -144,7 +144,7 @@ const CLASSES = {
                   guns: [G({ w0: 0.5, w1: 1.35, len: 1.85, br: 0.38 })] }),
   scout:    CL({ name: 'Scout', fireRate: 0.7, dmg: 1.3, bSpeed: 1.0, blurb: 'Slow, hard-hitting shots',
                   guns: [G({ w0: 0.55, w1: 0.55, len: 2.6, br: 0.28 })] }),
-  shredder: CL({ name: 'Shredder', body: 1.3, speed: 1.1, cr: 1.3, hpMul: 1.12, spikes: 6, blurb: 'No gun. Spikes hurt' }),
+  shredder: CL({ name: 'Shredder', minLevel: 20, body: 1.3, speed: 1.1, cr: 1.3, hpMul: 1.12, spikes: 6, blurb: 'No gun. Spikes hurt' }),
   flank:    CL({ name: 'Flank Guard', rear: true, blurb: 'Back gun fires with the front',
                   guns: [G({}), G({ ang: Math.PI, w0: 0.62, w1: 0.62, len: 1.6, br: 0.32, dmg: 0.8 })] }),
 
@@ -184,7 +184,7 @@ Object.assign(CLASSES.scatter,  { fireRate: 1.0, dmg: 1.1 });
 Object.assign(CLASSES.longshot, { dmg: 1.5 });
 Object.assign(CLASSES.caltrop,  { fireRate: 1.3, dmg: 2.4, hpMul: 1.5, body: 1.5, speed: 1.05 });
 Object.assign(CLASSES.deca,     { body: 1.5, hpMul: 1.3 });
-Object.assign(CLASSES.buzzsaw,  { body: 1.7, hpMul: 1.3, speed: 1.05 });
+Object.assign(CLASSES.buzzsaw,  { body: 1.7, hpMul: 1.7, speed: 1.05 });
 Object.assign(CLASSES.hybrid,   { body: 1.4, hpMul: 1.4, fireRate: 1.2, dmg: 1.3 });
 const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank'];
 const EVO3 = {
@@ -196,10 +196,12 @@ const EVO3 = {
 };
 const isRammer = t => CLASSES[t.cls].guns.length === 0;   // gunless tanks have to ram things
 function evolveOptions(t) {
-  if (t.cls === 'basic') return t.level >= EVOLVE_LEVEL ? EVOLUTIONS : [];
+  if (t.cls === 'basic') return EVOLUTIONS.filter(k => t.level >= (CLASSES[k].minLevel || EVOLVE_LEVEL));
   return t.level >= EVOLVE2_LEVEL ? (EVO3[t.cls] || []) : [];
 }
 
+// Gunless (spike) tanks show these names instead of the bullet stats.
+const SPIKE_NAMES = { bSpeed: 'Spike Reach', bHealth: 'Spike Toughness', bDmg: 'Spike Damage', reload: 'Spike Spin Speed' };
 const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpeed: 1.5, regen: 1, body: 1 };
 
 // Wall blocks, built from the arena size so the layout scales with the map.
@@ -289,6 +291,7 @@ const mouse = { x: 0, y: 0, down: false };
 const uiRows = [];
 const evoRows = [];
 let statSlide = 0;
+const adminBtn = { x: 0, y: 0, w: 0, h: 0 };
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -335,6 +338,13 @@ function recalc(t) {
   t.maxSpeed *= C.speed;
   t.bulletLife = BULLET_LIFE / C.decay;
   t.spread = C.spread;
+  t.armorX = 1; t.spinMul = 1;
+  if (!C.guns.length) {   // spike tanks: reload = spin speed (hits harder, faster), damage, reach, toughness
+    t.bodyDps *= (1 + 0.1 * s.reload) * (1 + 0.12 * s.bDmg);
+    t.cr *= 1 + 0.03 * s.bSpeed;
+    t.armorX = 1 / (1 + 0.06 * s.bHealth);
+    t.spinMul = 1 + 0.2 * s.reload;
+  }
 }
 
 function makeTank(name, color, bot) {
@@ -375,6 +385,7 @@ function spawnBot() {
   const freeC = COLORS.filter(c => (useC[c] || 0) === minC);
   const t = makeTank(name, pick(freeC), true);
   t.ai.persona = pick(PERSONAS);
+  t.ai.rammerPlan = Math.random() < 0.2;
   t.ai.skill = Math.random();                         // every bot aims differently well
   t.ai.leadK = t.ai.skill < 0.3 ? 0 : t.ai.skill;     // the worst ones don't lead moving targets at all
   tanks.push(t);
@@ -404,7 +415,11 @@ function evolve(t, cls) {
 function botEvolve(t) {
   const opts = evolveOptions(t);
   if (!opts.length) return;
-  evolve(t, pick(opts));
+  if (t.cls === 'basic') {
+    // some bots wait for level 20 so they can become shredders
+    if (t.ai.rammerPlan) { if (!opts.includes('shredder')) return; evolve(t, 'shredder'); }
+    else evolve(t, pick(opts.filter(k => k !== 'shredder')));
+  } else evolve(t, pick(opts));
   if (isRammer(t)) t.ai.persona = 'aggressive';   // a gunless tank has to get close
 }
 
@@ -468,7 +483,7 @@ function stepTank(t, c, dt) {
   t.x += t.vx * dt; t.y += t.vy * dt;
   t.hitT = Math.max(0, t.hitT - dt);
   for (let i = 0; i < t.recoils.length; i++) t.recoils[i] = Math.max(0, t.recoils[i] - dt * 7);
-  if (CLASSES[t.cls].spikes) t.spin += dt * 2.4;
+  if (CLASSES[t.cls].spikes) t.spin += dt * 2.4 * t.spinMul;
   t.reloadT = Math.max(0, t.reloadT - dt);
   t.dmgT += dt;
   if (c.fire && t.reloadT <= 0) { shoot(t); t.reloadT = t.reloadTime * (t.ai ? 1.4 : 1); }
@@ -852,7 +867,7 @@ function tick(dt) {
       if ((b.x - t.x) ** 2 + (b.y - t.y) ** 2 < rr * rr) {
         t.vx += b.vx * 0.01; t.vy += b.vy * 0.01;
         b.hp -= t.bodyCost;
-        hurtTank(t, b.dmg * CLASSES[t.cls].armor, b.owner, null);
+        hurtTank(t, b.dmg * CLASSES[t.cls].armor * t.armorX, b.owner, null);
         if (b.hp <= 0) { killBullet(b); break; }
       }
     }
@@ -1219,7 +1234,7 @@ function drawHUD(dt) {
       rr(sx, ry + 4 * u, sw, rowH - 8 * u, (rowH - 8 * u) / 2);
       ctx.fillStyle = k < t.st[s.key] ? s.color : 'rgba(255,255,255,0.13)'; ctx.fill();
     }
-    text(s.name, x0 + 13 * u, ry + rowH / 2 + 1, 12.5 * u, 'left');
+    text((isRammer(t) && SPIKE_NAMES[s.key]) || s.name, x0 + 13 * u, ry + rowH / 2 + 1, 12.5 * u, 'left');
     text(`[${i + 1}]`, x0 + 6 * u + (MAX_STAT - 0.5) * seg, ry + rowH / 2 + 1, 11.5 * u, 'center');
     if (t.points > 0 && t.st[s.key] < MAX_STAT) {
       const bx = x0 + rw + 17 * u, by = ry + rowH / 2;
@@ -1250,13 +1265,21 @@ function drawHUD(dt) {
   text(label, cx, xbY + xbH / 2 + 1, 13.5 * u);
   bar(cx - hbW / 2, hbY, hbW, hbH, t.hp / t.maxHp, HEAL_COLOR, 2.5 * u);
 
+  // admin / test button: gives you one level
+  adminBtn.x = 16 * u; adminBtn.y = 10 * u; adminBtn.w = 140 * u; adminBtn.h = 28 * u;
+  const overAdmin = mouse.x >= adminBtn.x && mouse.x <= adminBtn.x + adminBtn.w && mouse.y >= adminBtn.y && mouse.y <= adminBtn.y + adminBtn.h;
+  rr(adminBtn.x, adminBtn.y, adminBtn.w, adminBtn.h, 8 * u);
+  ctx.fillStyle = overAdmin ? '#5c636c' : 'rgba(61,66,72,0.88)'; ctx.fill();
+  ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
+  text('Admin: +1 Lvl', adminBtn.x + adminBtn.w / 2, adminBtn.y + adminBtn.h / 2 + 1, 13 * u);
+
   // evolution picker (top left), light cards so the spikes show up
   evoRows.length = 0;
   const opts = evolveOptions(t);
   if (opts.length) {
     const ex = 16 * u, cw = 270 * u, ch = 54 * u, eg = 6 * u;
-    let ey = 44 * u;
-    text('Choose an evolution', ex + 4 * u, 24 * u, 17 * u, 'left', '#ffe66d');
+    let ey = 80 * u;
+    text('Choose an evolution', ex + 4 * u, 62 * u, 17 * u, 'left', '#ffe66d');
     opts.forEach(k => {
       const hover = mouse.x >= ex && mouse.x <= ex + cw && mouse.y >= ey && mouse.y <= ey + ch;
       const bg = hover ? '#f7f9fb' : '#e1e5ea';
@@ -1357,6 +1380,10 @@ canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.cli
 canvas.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   mouse.x = e.clientX; mouse.y = e.clientY;
+  if (player && player.alive && mouse.x >= adminBtn.x && mouse.x <= adminBtn.x + adminBtn.w && mouse.y >= adminBtn.y && mouse.y <= adminBtn.y + adminBtn.h) {
+    if (player.level < MAX_LEVEL) addXp(player, costFor(player.level) - player.xp);   // +1 level
+    return;
+  }
   if (player && player.alive && evolveOptions(player).length) {
     for (const r of evoRows) {
       if (mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h) { evolve(player, r.cls); return; }
