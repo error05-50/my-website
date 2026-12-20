@@ -95,14 +95,22 @@
   .eye svg { width: 24px; height: 24px; } .eye .slash { display: none; } .eye.show .slash { display: inline; }
   .linkbtn { background: none !important; border: none !important; color: #2f8cff !important; padding: 4px 0 !important; font-size: 15px !important; text-decoration: underline; }
   .full { width: 100%; margin-top: 14px; }
+  .panel select { width: 100%; box-sizing: border-box; font: 600 16px Ubuntu, Arial, sans-serif; padding: 9px 10px; color: var(--ink); background: var(--panel2); border: 3px solid var(--line); border-radius: 10px; }
+  .adgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 760px) { .adgrid { grid-template-columns: 1fr; } }
+  .adbox { background: var(--panel2); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+  .adbox h4 { margin: 0 0 6px; font-size: 16px; }
+  .arow { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .arow input { width: 90px; } .arow input.wide { width: 100%; flex: 1; }
+  .arow button { padding: 8px 14px !important; font-size: 15px !important; }
   .tier { margin-bottom: 18px; }
   .tier h4 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
   .pill { color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 99px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
   .tcard { display: flex; gap: 12px; align-items: center; background: var(--panel2); border-radius: 14px; padding: 10px 12px; border-left: 7px solid var(--tc); transition: transform .12s, box-shadow .12s; }
   .tcard:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,0.18); }
+  body.dark .tcard:hover { box-shadow: 0 0 22px 4px rgba(255,255,255,0.35); }
   .tcard canvas { position: static; width: 84px; height: 84px; flex: none; border-radius: 12px; background: radial-gradient(circle at 50% 45%, #ffffff, #d9dde3); cursor: default; }
-  body.dark .tcard canvas { background: radial-gradient(circle at 50% 45%, #4a515b, #2a2e35); }
+  body.dark .tcard canvas { background: radial-gradient(circle at 50% 45%, #8a929d 0%, #6b737e 60%, #565d67 100%); }
   .tcard .nm { font-weight: 700; font-size: 17px; } .tcard .bl { font-size: 12.5px; color: var(--ink2); margin: 2px 0 5px; line-height: 1.35; }
   .tcard .fr { font-size: 11.5px; color: var(--ink2); margin-bottom: 5px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -215,6 +223,41 @@
     </div>
   </div>
 
+  <div id="s-admin" class="screen">
+    <div class="panel wide">
+      <div class="head"><h3>Admin menu <span id="ad-role" class="pill" style="background:#a76bf0;vertical-align:middle"></span></h3><button id="ad-close" class="b-gray">Close</button></div>
+      <div class="adgrid">
+        <div>
+          <div class="adbox">
+            <h4>Target</h4>
+            <select id="ad-target"></select>
+            <div class="arow"><span>Levels</span><input id="ad-lv" type="number" min="1" value="1"><button id="ad-lv-add" class="b-teal">Add</button><button id="ad-lv-rem" class="b-red">Remove</button></div>
+            <div class="arow"><span>Stat points</span><input id="ad-pt" type="number" min="1" value="1"><button id="ad-pt-give" class="b-teal">Give</button><button id="ad-pt-take" class="b-red">Take</button></div>
+            <div class="arow"><button id="ad-kick" class="b-orange">Kick</button><button id="ad-ban" class="b-red">Ban</button></div>
+          </div>
+          <div class="adbox" id="ad-acc">
+            <h4>Accounts on this device</h4>
+            <input id="ad-user" class="wide" placeholder="Username" style="width:100%">
+            <div class="arow"><button data-acc="ban" class="b-red">Ban</button><button data-acc="unban" class="b-gray">Unban</button></div>
+            <div class="arow"><button data-acc="admin" class="b-purple">Give admin</button><button data-acc="unadmin" class="b-gray">Take admin</button></div>
+            <div class="arow"><button data-acc="tester" class="b-blue">Give tester</button><button data-acc="untester" class="b-gray">Take tester</button></div>
+          </div>
+        </div>
+        <div>
+          <div class="adbox">
+            <h4>Spawn bots</h4>
+            <div class="arow"><span>How many</span><input id="sp-n" type="number" min="1" max="40" value="3"></div>
+            <div class="arow" style="flex-wrap:nowrap"><span>Tank</span><select id="sp-type"></select></div>
+            <div class="arow"><span>Level</span><input id="sp-lv" type="number" min="1" max="200" value="30"></div>
+            <div class="arow" style="flex-wrap:nowrap"><span>Where</span><select id="sp-where"><option value="near">Near me</option><option value="random">Random across the map</option></select></div>
+            <div class="arow"><button id="sp-go" class="b-teal">Spawn</button></div>
+          </div>
+        </div>
+      </div>
+      <p id="ad-msg" class="note"></p>
+    </div>
+  </div>
+
   <div id="s-pause" class="screen">
     <h2 id="pause-title">Paused</h2>
     <button id="pz-resume" class="mbtn b-teal">Resume</button>
@@ -242,7 +285,7 @@
 const ARENA = 6000;
 const GRID = 25;
 const STEP = 1 / 60;
-const BOT_COUNT = 10;
+let botTarget = 10, uidCounter = 0;
 const BULLET_LIFE = 2.0;
 // Shapes you can shoot. hp is measured against a base bullet (7 damage):
 // square = 2 hits, triangle = 7, pentagon = 19, hexagon = 43. xp is what each is worth.
@@ -314,7 +357,7 @@ const CLASSES = {
                   guns: [G({}), G({ ang: Math.PI, w0: 0.62, w1: 0.62, len: 1.6, br: 0.32, dmg: 0.8 })] }),
 
   // ---- second evolutions (level 25)
-  fanTrio:  CL({ name: 'Fan Trio', fireRate: 1.25, groups: [[0, 2], [1]], blurb: 'Three guns side by side',
+  fanTrio:  CL({ name: 'Triplet', fireRate: 1.25, groups: [[0, 2], [1]], blurb: 'Three guns side by side',
                   guns: [G({ off: -0.5, w0: 0.5, w1: 0.5, len: 1.8, br: 0.24, dmg: 0.6 }), G({ off: 0, w0: 0.5, w1: 0.5, len: 2.05, br: 0.24, dmg: 0.6 }),
                          G({ off: 0.5, w0: 0.5, w1: 0.5, len: 1.8, br: 0.24, dmg: 0.6 })] }),
   triStar:  CL({ name: 'Tri-Star', fireRate: 1.1, dmg: 0.95, rear: true, blurb: 'Guns every 120 degrees',
@@ -322,7 +365,7 @@ const CLASSES = {
   twinPair: CL({ name: 'Twin Pair', fireRate: 1.3, dmg: 0.72, groups: [[0, 3], [1, 2]], rear: true, blurb: 'Twin guns front and back',
                   guns: [G({ off: -0.4, w0: 0.6, w1: 0.6, br: 0.3 }), G({ off: 0.4, w0: 0.6, w1: 0.6, br: 0.3 }),
                          G({ ang: Math.PI, off: -0.4, w0: 0.6, w1: 0.6, br: 0.3 }), G({ ang: Math.PI, off: 0.4, w0: 0.6, w1: 0.6, br: 0.3 })] }),
-  mist:     CL({ name: 'Mist Gun', fireRate: 1.5, decay: 1.2, blurb: 'Spray cannon with a mini sprayer',
+  mist:     CL({ name: 'Buckshot', fireRate: 1.5, decay: 1.2, blurb: 'Spray cannon with a mini sprayer',
                   // the small sprayer is listed first so it is drawn underneath the big one
                   guns: [G({ start: 1.2, w0: 0.38, w1: 0.62, len: 1.15, br: 0.22, dmg: 0.5, spread: 0.05 }),
                          G({ w0: 0.55, w1: 1.15, len: 1.65, br: 0.3, dmg: 0.5, spread: 0.2 })] }),
@@ -330,7 +373,7 @@ const CLASSES = {
                   guns: [G({ w0: 0.7, w1: 1.25, len: 1.55, br: 0.2, dmg: 0.5, fan: [-0.22, 0, 0.22], spread: 0.05 })] }),
   longshot: CL({ name: 'Sniper', fireRate: 0.3, dmg: 1.8, bSpeed: 1.1, pierce: true, blurb: 'Slow, heavy shots that pierce',
                   guns: [G({ w0: 0.5, w1: 0.5, len: 3.1, br: 0.3 })] }),
-  caltrop:  CL({ name: 'Spiker', fireRate: 0.8, hull: 'square', botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes that hurt on touch',
+  caltrop:  CL({ name: 'Spiker', fireRate: 1.0, hull: 'square', botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes that hurt on touch',
                   guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
   sprint:   CL({ name: 'Sprint Guard', speed: 1.2, rear: true, blurb: 'Fast: 1 front gun, 2 rear',
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.85, br: 0.36 }),
@@ -341,9 +384,9 @@ const CLASSES = {
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.7, dmg: 0.9 })] }),
 
   // ---- third evolutions (level 50)
-  penta:    CL({ name: 'Penta Burst', fireRate: 1.4, dmg: 0.5, blurb: 'Five guns fanned across the front',
+  penta:    CL({ name: 'Penta Shot', fireRate: 1.0, dmg: 0.5, blurb: 'Five guns fanned across the front',
                   guns: [-0.8, -0.4, 0, 0.4, 0.8].map(a => G({ ang: a, w0: 0.4, w1: 0.4, len: 1.85, br: 0.22 })) }),
-  quad:     CL({ name: 'Quad-Star', fireRate: 1.0, dmg: 0.79, rear: true, blurb: 'Four guns, one every 90 degrees',
+  quad:     CL({ name: 'Quad', fireRate: 1.0, dmg: 0.79, rear: true, blurb: 'Four guns, one every 90 degrees',
                   guns: ring(4, a => G({ ang: a, w0: 0.62, w1: 0.62, len: 1.8, br: 0.34 })) }),
   triTwin:  CL({ name: 'Tri-Twin', fireRate: 1.3, dmg: 0.66, groups: [[0, 2, 4], [1, 3, 5]], rear: true, blurb: 'Three twin-gun pods',
                   guns: [0, TH, -TH].flatMap(a => [G({ ang: a, off: -0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 }), G({ ang: a, off: 0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 })]) }),
@@ -352,17 +395,17 @@ const CLASSES = {
                          G({ off: -0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }), G({ off: 0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }),
                          G({ off: -0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 }), G({ off: 0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 })] }),
   spammer:  CL({ name: 'Hailstorm', fireRate: 2.6, dmg: 0.3, decay: 1.3, spread: 0.2, blurb: 'Endless tiny bullets',
-                  guns: [G({ w0: 0.75, w1: 1.0, len: 2.15, br: 0.17 })] }),
+                  guns: [G({ w0: 0.75, w1: 1.3, len: 2.15, br: 0.17 })] }),
   rail:     CL({ name: 'Railgun', fireRate: 0.42, dmg: 2.4, bSpeed: 1.25, blurb: 'Huge, slow, devastating shots',
                   guns: [G({ w0: 0.45, w1: 0.45, len: 3.6, br: 0.3 })] }),
-  doubleSpiker: CL({ name: 'Double Spiker', fireRate: 1.3, dmg: 2.2, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05,
+  doubleSpiker: CL({ name: 'Double Spiker', fireRate: 1.0, dmg: 2.2, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05,
                   botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes front and back',
                   guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true }), G({ ang: Math.PI, w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
   rocket:   CL({ name: 'Rocketeer', speed: 1.1, blurb: 'Rear cannons boost you forward',
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.9, br: 0.36 }), ...boosters(0.6, 0.3)] }),
   urchin:   CL({ name: 'Urchin', body: 1.7, speed: 1.08, cr: 1.7, hpMul: 1.7, spikes: 20, spikeW: 0.11, blurb: '20 long spikes' }),
   shuriken: CL({ name: 'Shuriken', body: 1.6, speed: 1.15, cr: 1.7, hpMul: 1.2, spikes: 4, spikeW: 0.55, sweep: 0.55, spinRate: 3.5, blurb: 'Blades spinning at insane speed' }),
-  booster:  CL({ name: 'Plower', speed: 1.15, body: 1.2, hpMul: 1.3, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.7,
+  booster:  CL({ name: 'Plower', speed: 1.15, body: 1.2, hpMul: 1.3, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.5,
                   blurb: 'Plough armour shoves things aside, rear boosters',
                   guns: boosters(0.75, 0.3) }),
 };
@@ -374,7 +417,7 @@ Object.assign(CLASSES.twinPair, { dmg: 0.7 });
 Object.assign(CLASSES.sprint,   { speed: 1.0, dmg: 0.9 });
 Object.assign(CLASSES.scatter,  { fireRate: 1.0, dmg: 1.1 });
 Object.assign(CLASSES.longshot, { dmg: 1.5, fireRate: 0.3 });
-Object.assign(CLASSES.caltrop,  { fireRate: 1.3, dmg: 2.4, hpMul: 1.5, body: 1.5, speed: 1.05 });
+Object.assign(CLASSES.caltrop,  { fireRate: 1.0, dmg: 2.4, hpMul: 1.5, body: 1.5, speed: 1.05 });
 Object.assign(CLASSES.deca,     { body: 1.5, hpMul: 1.3 });
 Object.assign(CLASSES.buzzsaw,  { body: 1.7, hpMul: 1.7, speed: 1.05 });
 Object.assign(CLASSES.hybrid,   { body: 1.4, hpMul: 1.4, fireRate: 1.2, dmg: 1.3 });
@@ -386,7 +429,7 @@ Object.assign(CLASSES.triStar,  { statMul: { bDmg: 0.85 } });
 Object.assign(CLASSES.sprint,   { statMul: { reload: 0.85 } });
 Object.assign(CLASSES.caltrop,  { statMul: { reload: 0.7, bSpeed: 0 } });
 Object.assign(CLASSES.hybrid,   { statMul: { bDmg: 0.85 } });
-for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 }, bodyIn: 0.7 });
+for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 }, bodyIn: 0.5 });
 Object.assign(CLASSES.shredder, { armor: 0.8 });   // Spike Damage
 const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank'];
 const EVO3 = {
@@ -409,7 +452,7 @@ const EVO4 = {
   hybrid:   ['booster'],
 };
 // Level-50 balance tuning (duel tests at equal level and stats).
-Object.assign(CLASSES.penta,        { groups: null, dmg: 0.55, fireRate: 1.3 });
+Object.assign(CLASSES.penta,        { groups: null, dmg: 0.55, fireRate: 1.0, statMul: { reload: 0.8 } });
 Object.assign(CLASSES.quad,         { dmg: 0.88, fireRate: 1.3 });
 Object.assign(CLASSES.triTwin,      { dmg: 0.88 });
 Object.assign(CLASSES.shotgun,      { fireRate: 0.46 });
@@ -590,7 +633,7 @@ function makeTank(name, color, bot) {
     st: { regen: 0, maxHp: 0, body: 0, bSpeed: 0, bHealth: 0, bDmg: 0, reload: 0, speed: 0 },
     hp: 0, maxHp: 0, r: 25, hitT: 0, recoils: [0], cls: 'basic', altIdx: 0, spin: 0, cr: 25, reloadT: 0, dmgT: 99, alive: true,
     ai: bot ? { mode: 'wander', persona: 'aggressive', timer: 0, target: null, strafe: 1, strafeT: 0, wx: 0, wy: 0, stuckT: 0, cx: 0, cy: 0, campT: 0, skill: 0.8, leadK: 0.8, los: true, losT: 0 } : null,
-    respawnT: 0, remove: false, kills: 0,
+    respawnT: 0, remove: false, kills: 0, uid: ++uidCounter,
   };
   recalc(t);
   t.hp = t.maxHp;
@@ -610,7 +653,7 @@ const PERSONA = {
   camper:     { near: 0, far: 0, range: 800, fleeHp: 0.4, fleeLvl: 3 },
 };
 
-function spawnBot() {
+function spawnBot(opts = {}) {
   const used = new Set(tanks.map(t => t.name));
   let name = pick(NAMES), tries = 0;
   while (used.has(name) && tries++ < 20) name = pick(NAMES);
@@ -624,8 +667,14 @@ function spawnBot() {
   t.ai.rammerPlan = Math.random() < 0.2;
   t.ai.skill = Math.random();                         // every bot aims differently well
   t.ai.leadK = t.ai.skill < 0.3 ? 0 : t.ai.skill;     // the worst ones don't lead moving targets at all
+  const af = Math.random();                           // some bots hold the trigger like a player with auto-fire on
+  t.ai.autoFire = af < 0.18 ? 'always' : af < 0.4 ? 'sometimes' : 'none';
+  t.ai.afOn = false; t.ai.afT = 0; t.ai.rotFor = null; t.ai.autoRot = false;
+  if (opts.admin) t.adminSpawned = true;
   tanks.push(t);
+  return t;
 }
+const EVEN_SPACED = new Set(['triStar', 'twinPair', 'quad', 'triTwin']);   // tanks whose guns surround them evenly
 
 function addXp(t, amount) {
   t.totalXp += amount;
@@ -911,6 +960,10 @@ function botControl(t, dt) {
   const ai = t.ai, P = PERSONA[ai.persona];
   if (t.points > 0) botUpgrade(t);
   if (evolveOptions(t).length) botEvolve(t);
+  if (ai.rotFor !== t.cls) {   // auto-rotate is rare, but 40% of evenly-spaced-gun tanks use it
+    ai.rotFor = t.cls;
+    ai.autoRot = !isRammer(t) && Math.random() < (EVEN_SPACED.has(t.cls) ? 0.4 : 0.03);
+  }
   let o = ai.target;
   if (ai.mode !== 'wander' && ai.mode !== 'camp' && !(o && !o.dead && o.alive !== false)) ai.timer = 0;
   ai.timer -= dt;
@@ -984,8 +1037,8 @@ function botControl(t, dt) {
     const des = Math.atan2(ty - t.y, tx - t.x) + ai.aimErr + (CLASSES[t.cls].rear && ai.mode === 'flee' ? Math.PI : 0);
     const rate = farming ? 2.2 : (ai.mode === 'hold' ? 3.5 : (ai.mode === 'wander' || ai.mode === 'camp') ? 3 : 5);
     const diff = angDiff(des, t.angle), mt = rate * dt;
-    t.angle += clamp(diff, -mt, mt);
-    if (maxRange && Math.abs(angDiff(des, t.angle)) < (farming ? 0.1 : 0.2) && dist < maxRange && ai.los) fire = true;
+    if (ai.autoRot) t.angle += 2.2 * dt; else t.angle += clamp(diff, -mt, mt);
+    if (maxRange && (ai.autoRot || Math.abs(angDiff(des, t.angle)) < (farming ? 0.1 : 0.2)) && dist < maxRange && ai.los) fire = true;
   }
 
   const sp = Math.hypot(t.vx, t.vy);
@@ -995,6 +1048,9 @@ function botControl(t, dt) {
     ai.mode = 'wander'; ai.target = null; ai.timer = 2; ai.stuckT = 0; ai.lastDir = undefined;
     if (ai.persona === 'camper') pickCamp(t);
   }
+  ai.afT -= dt;
+  if (ai.afT <= 0) { ai.afOn = Math.random() < 0.5; ai.afT = rand(2, 5); }
+  if ((!isRammer(t) || CLASSES[t.cls].boost) && (ai.autoFire === 'always' || (ai.autoFire === 'sometimes' && ai.afOn))) fire = true;
   return { mx, my, fire };
 }
 
@@ -1008,7 +1064,7 @@ function playerControl(t) {
     const wx = (mouse.x - W / 2) / cam.s + cam.x, wy = (mouse.y - H / 2) / cam.s + cam.y;
     t.angle = Math.atan2(wy - t.y, wx - t.x);
   }
-  return { mx, my, fire: mouse.down || keys.space || autoFire };
+  return { mx, my, fire: !leaving && (mouse.down || keys.space || autoFire) };
 }
 
 /* ------------------------------------------------------------------ squares */
@@ -1052,7 +1108,7 @@ function tick(dt) {
   if (tanks.some(t => t.remove)) {
     tanks = tanks.filter(t => !t.remove);
   }
-  while (tanks.filter(t => t.ai).length < BOT_COUNT) spawnBot();
+  while (tanks.filter(t => t.ai && !t.adminSpawned).length < botTarget) spawnBot();
 
   // bullets
   for (const b of bullets) {
@@ -1337,11 +1393,10 @@ function drawTank(o, alpha, sc) {
   if (C.hull === 'plow') {
     const lw = ctx.lineWidth, pw = r * 0.62;
     ctx.lineCap = 'round';
-    for (const sd of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(r * 1.4, sd * r * 0.08); ctx.lineTo(r * 0.25, sd * r * 1.12);
-      ctx.strokeStyle = bs; ctx.lineWidth = pw; ctx.stroke();
-      ctx.strokeStyle = bf; ctx.lineWidth = Math.max(1, pw - 2 * lw); ctx.stroke();
-    }
+    ctx.beginPath();
+    for (const sd of [-1, 1]) { ctx.moveTo(r * 1.4, sd * r * 0.08); ctx.lineTo(r * 0.25, sd * r * 1.12); }
+    ctx.strokeStyle = bs; ctx.lineWidth = pw; ctx.stroke();
+    ctx.strokeStyle = bf; ctx.lineWidth = Math.max(1, pw - 2 * lw); ctx.stroke();
     ctx.lineCap = 'butt'; ctx.lineWidth = lw;
   }
 
@@ -1474,7 +1529,7 @@ function drawHUD(dt) {
 
   // leaderboard
   const board = tanks.filter(x => x.alive).sort((a, b) => b.level - a.level || b.totalXp - a.totalXp).slice(0, 10);
-  const lw = 250 * u, lx = W - 16 * u - lw;
+  const lw = 295 * u, lx = W - 16 * u - lw;
   let ly = 24 * u;
   text('Top Tanks', lx + lw / 2, ly, 22 * u);
   ly += 20 * u;
@@ -1487,7 +1542,7 @@ function drawHUD(dt) {
     const fw = Math.max(h - 4 * u, (lw - 4 * u) * frac);
     const ix = Math.min(lx + lw - h * 0.55, lx + 2 * u + fw - h * 0.1);
     drawTank({ x: ix, y: y + h / 2, r: h * 0.42, angle: 0, color: b.color, cls: b.cls, spin: 0.3, hitT: 0, recoils: [], icon: true }, 1, 1);
-    text(`${b.name} - Lvl ${b.level}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
+    text(`${b.name} - Lvl ${b.level} ${CLASSES[b.cls].name}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
   });
   if (t && t.alive) text(`Kills: ${t.kills}`, lx + lw / 2, ly + 10 * 21 * u + 10 * u, 17 * u);
 
@@ -1558,13 +1613,25 @@ function drawHUD(dt) {
 
   // Evolutions button (top left) and the admin / test button (bottom right, left of the minimap)
   evoBtn.x = 16 * u; evoBtn.y = 10 * u; evoBtn.w = 140 * u; evoBtn.h = 28 * u;
-  adminBtn.w = 140 * u; adminBtn.h = 28 * u; adminBtn.x = mx0 - 12 * u - adminBtn.w; adminBtn.y = my0 + ms - adminBtn.h;
-  for (const [b, label] of [[evoBtn, `Evolutions  [${keyLabel(bindOf('evo'))}]`], [adminBtn, 'Admin: +1 Lvl']]) {
+  for (const [b, label] of [[evoBtn, `Evolutions  [${keyLabel(bindOf('evo'))}]`]]) {
     rr(b.x, b.y, b.w, b.h, 8 * u);
     ctx.fillStyle = inRect(b) ? '#5c636c' : 'rgba(61,66,72,0.88)'; ctx.fill();
     ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
     text(label, b.x + b.w / 2, b.y + b.h / 2 + 1, 13 * u);
   }
+
+  // admin cog (only for staff accounts)
+  if (canAdmin()) {
+    adminBtn.w = adminBtn.h = 34 * u; adminBtn.x = mx0 - 10 * u - adminBtn.w; adminBtn.y = my0 + ms - adminBtn.h;
+    const bg = inRect(adminBtn) ? '#5c636c' : 'rgba(61,66,72,0.88)';
+    rr(adminBtn.x, adminBtn.y, adminBtn.w, adminBtn.h, 8 * u); ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
+    ctx.save(); ctx.translate(adminBtn.x + adminBtn.w / 2, adminBtn.y + adminBtn.h / 2); ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, 8 * u, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-2.6 * u, -12 * u, 5.2 * u, 6 * u); }
+    ctx.beginPath(); ctx.arc(0, 0, 3.6 * u, 0, Math.PI * 2); ctx.fillStyle = bg; ctx.fill();
+    ctx.restore();
+  } else { adminBtn.x = -999; adminBtn.y = -999; adminBtn.w = adminBtn.h = 0; }
 
   // evolution picker (top left): shows your NEXT evolutions, locked until you reach the level
   evoRows.length = 0;
@@ -1580,14 +1647,15 @@ function drawHUD(dt) {
     list.forEach(k => {
       const avail = evolveOptions(t).includes(k), locked = !avail;
       const hover = avail && mouse.x >= ex && mouse.x <= ex + cw && mouse.y >= ey && mouse.y <= ey + ch;
-      const bg = locked ? '#c9cdd3' : (hover ? '#f7f9fb' : '#e1e5ea');
+      const dk = settings.theme === 'dark';
+      const bg = dk ? (locked ? '#8d949e' : (hover ? '#c4cad2' : '#b0b7c0')) : (locked ? '#c9cdd3' : (hover ? '#f7f9fb' : '#e1e5ea'));
       evoRows.push({ x: ex, y: ey, w: cw, h: ch, cls: k, avail });
       rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = bg; ctx.fill();
-      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? '#2b2f34' : (avail ? '#2f8cff' : '#a7adb5'); ctx.stroke();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? (dk ? '#1b1f24' : '#2b2f34') : (avail ? '#2f8cff' : (dk ? '#7a818b' : '#a7adb5')); ctx.stroke();
       drawTank({ x: ex + 28 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: locked ? '#9aa1aa' : t.color, cls: k, spin: 0.3, hitT: 0, icon: true }, locked ? 0.7 : 1, 1);
-      text(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, 'left', locked ? '#6b727b' : '#2b2f34', bg);
-      text(locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, 'left', locked ? '#7b828b' : '#4a5058', bg);
-      if (locked) lockIcon(ex + cw - 18 * u, ey + ch / 2, 17 * u, '#6b727b');
+      text(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, 'left', locked ? (dk ? '#3d434b' : '#6b727b') : (dk ? '#1b1f24' : '#2b2f34'), bg);
+      text(locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, 'left', locked ? (dk ? '#3d434b' : '#7b828b') : (dk ? '#2c3239' : '#4a5058'), bg);
+      if (locked) lockIcon(ex + cw - 18 * u, ey + ch / 2, 17 * u, dk ? '#4a5058' : '#6b727b');
       ey += ch + eg;
     });
   }
@@ -1635,7 +1703,7 @@ function render(dt) {
 /* -------------------------------------------------------------------- menus */
 const $ = id => document.getElementById(id);
 const menuEl = $('menu'), deadEl = $('dead'), nameEl = $('name');
-const SCREENS = ['main', 'play', 'index', 'settings', 'login', 'pause'];
+const SCREENS = ['main', 'play', 'index', 'settings', 'login', 'pause', 'admin'];
 let curScreen = 'main', backTo = 'main', inGame = false, menuOpen = true, mode = 'arena', leaving = null;
 const isPaused = () => inGame && mode === 'arena' && menuOpen;
 const store = {
@@ -1680,7 +1748,7 @@ function showScreen(name) {
   curScreen = name; menuOpen = true; menuEl.style.display = 'flex'; listening = null;
   for (const n of SCREENS) $('s-' + n).classList.toggle('on', n === name);
   if (name === 'main') buildMain(); else if (name === 'play') buildPlay(); else if (name === 'index') buildIndex();
-  else if (name === 'settings') buildSettings(); else if (name === 'login') buildLogin(); else if (name === 'pause') buildPause();
+  else if (name === 'settings') buildSettings(); else if (name === 'login') buildLogin(); else if (name === 'pause') buildPause(); else if (name === 'admin') buildAdmin();
 }
 function hideMenu() { menuOpen = false; menuEl.style.display = 'none'; listening = null; for (const k in keys) keys[k] = false; }
 function openSub(name) { backTo = inGame ? 'pause' : 'main'; showScreen(name); }
@@ -1762,7 +1830,7 @@ const USERS_KEY = 'tankioUsers', SESS_KEY = 'tankioSession';
 let user = null;
 const getUsers = () => store.get(USERS_KEY, []);
 const setUsers = u => store.set(USERS_KEY, u);
-function loadSession() { const n = store.get(SESS_KEY, null); user = n ? (getUsers().find(u => u.username.toLowerCase() === String(n).toLowerCase()) || null) : null; }
+function loadSession() { const n = store.get(SESS_KEY, null); user = n ? (getUsers().find(u => u.username.toLowerCase() === String(n).toLowerCase() && !u.banned) || null) : null; }
 async function hashPw(pw, salt) {
   const str = salt + ':' + pw;
   if (window.crypto && crypto.subtle) {
@@ -1806,10 +1874,20 @@ $('f-su').addEventListener('submit', async e => {
   if (un.length < 3 || un.length > 15) return say('su-msg', 'Username must be 3-15 characters.', 'err');
   if (pw.length < 6) return say('su-msg', 'Password must be at least 6 characters.', 'err');
   if (pw !== pw2) return say('su-msg', 'The passwords do not match.', 'err');
-  const users = getUsers();
-  if (users.some(u => u.email.toLowerCase() === email.toLowerCase())) return say('su-msg', 'That email already has an account.', 'err');
-  if (users.some(u => u.username.toLowerCase() === un.toLowerCase())) return say('su-msg', 'That username is taken.', 'err');
+  if (un.includes('@')) return say('su-msg', "Usernames can't contain @.", 'err');
+  const taken = list => {
+    if (list.some(u => u.email.trim().toLowerCase() === email.toLowerCase())) return 'That email already has an account.';
+    if (list.some(u => u.username.trim().toLowerCase() === un.toLowerCase())) return 'That username is taken.';
+    return '';
+  };
+  let err = taken(getUsers());
+  if (err) return say('su-msg', err, 'err');
+  const btn = $('f-su').querySelector('button[type="submit"]'); btn.disabled = true;
   const salt = newSalt(), rec = { email, username: un, salt, hash: await hashPw(pw, salt) };
+  btn.disabled = false;
+  const users = getUsers();   // read again: another submit may have finished while we were hashing
+  err = taken(users);
+  if (err) return say('su-msg', err, 'err');
   users.push(rec); setUsers(users); store.set('tankioName', un);
   say('su-msg', ''); $('f-su').reset(); signIn(rec);
 });
@@ -1818,6 +1896,7 @@ $('f-li').addEventListener('submit', async e => {
   const id = $('li-id').value.trim().toLowerCase(), pw = $('li-pass').value;
   const rec = getUsers().find(u => u.email.toLowerCase() === id || u.username.toLowerCase() === id);
   if (!rec || (await hashPw(pw, rec.salt)) !== rec.hash) return say('li-msg', 'Wrong email/username or password.', 'err');
+  if (rec.banned) return say('li-msg', 'This account is banned.', 'err');
   store.set('tankioName', rec.username);
   say('li-msg', ''); $('f-li').reset(); signIn(rec);
 });
@@ -1842,6 +1921,125 @@ $('fp-save').addEventListener('click', async () => {
 $('l-out').addEventListener('click', () => { user = null; store.del(SESS_KEY); buildLogin(); buildMain(); });
 loadSession(); buildMain();
 
+/* ---- admin / tester tools */
+const OWNER_EMAIL = 'error05122011@gmail.com';
+function roleOf(u) { return !u ? null : (u.email.toLowerCase() === OWNER_EMAIL ? 'owner' : (u.role || null)); }
+const myRole = () => roleOf(user);
+function canAdmin() { return !!myRole(); }
+const isHigh = () => myRole() === 'owner' || myRole() === 'admin';   // testers can't ban or change roles
+const esc = str => String(str).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const allClassKeys = () => ['basic', ...EVOLUTIONS, ...new Set(Object.values(EVO3).flat()), ...new Set(Object.values(EVO4).flat())];
+function classTier(k) {
+  if (k === 'basic') return 1;
+  if (EVOLUTIONS.includes(k)) return EVOLVE_LEVEL;
+  if (Object.values(EVO3).some(l => l.includes(k))) return EVOLVE2_LEVEL;
+  return EVOLVE3_LEVEL;
+}
+function buildAdmin() {
+  $('ad-role').textContent = myRole() || '';
+  const sel = $('ad-target'), keep = sel.value;
+  const opts = [['all', 'Everyone (you and all bots)'], ['bots', 'All bots']].concat(
+    tanks.filter(t => t.alive).map(t => [String(t.uid), (t === player ? 'You - ' : 'Bot - ') + t.name + ' (Lvl ' + t.level + ' ' + CLASSES[t.cls].name + ')']));
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+  if (opts.some(o => o[0] === keep)) sel.value = keep;
+  $('sp-type').innerHTML = '<option value="random">Random</option>' + allClassKeys().map(k => `<option value="${k}">${CLASSES[k].name} (Lvl ${classTier(k)}+)</option>`).join('');
+  $('ad-acc').style.display = isHigh() ? '' : 'none';
+  $('ad-ban').style.display = isHigh() ? '' : 'none';
+}
+function adminTargets() {
+  const v = $('ad-target').value;
+  if (v === 'all') return tanks.filter(t => t.alive);
+  if (v === 'bots') return tanks.filter(t => t.alive && t.ai);
+  return tanks.filter(t => t.alive && String(t.uid) === v);
+}
+function takePoints(t, n) {   // unspent points first, then spent ones
+  for (; n > 0; n--) {
+    if (t.points > 0) { t.points--; continue; }
+    let best = null;
+    for (const s of STATS) if (t.st[s.key] > 0 && (!best || t.st[s.key] > t.st[best])) best = s.key;
+    if (!best) break;
+    t.st[best]--;
+  }
+  recalc(t);
+}
+function addLevels(t, n) {   // admin: no cap on stat points
+  for (let i = 0; i < n && t.level < MAX_LEVEL; i++) { t.totalXp += costFor(t.level); t.level++; if (givesPoint(t.level)) t.points++; }
+  t.xp = 0; recalc(t);
+}
+function removeLevels(t, n) {
+  for (let i = 0; i < n && t.level > 1; i++) { if (givesPoint(t.level)) takePoints(t, 1); t.level--; t.totalXp = Math.max(0, t.totalXp - costFor(t.level)); }
+  t.xp = 0; recalc(t); t.hp = Math.min(t.hp, t.maxHp);
+}
+function kickTank(t) {
+  if (t === player) { tanks = tanks.filter(x => x !== player); player = null; inGame = false; leaving = null; showEvo = false; showScreen('main'); return; }
+  t.alive = false; t.remove = true;
+  if (!t.adminSpawned) botTarget = Math.max(0, botTarget - 1);
+}
+function adminSpawn(n, clsPick, level, where) {
+  const pool = allClassKeys();
+  for (let i = 0; i < n; i++) {
+    let cls = clsPick;
+    if (cls === 'random') { const ok = pool.filter(k => classTier(k) <= level); cls = pick(ok.length ? ok : ['basic']); }
+    const lv = Math.max(level, classTier(cls));
+    const t = spawnBot({ admin: true });
+    addLevels(t, lv - 1);
+    if (cls !== 'basic') { t.cls = cls; t.recoils = CLASSES[cls].guns.map(() => 0); }
+    t.ai.rotFor = null;
+    if (isRammer(t)) t.ai.persona = 'aggressive';
+    botUpgrade(t); recalc(t); t.hp = t.maxHp;
+    let pos = null;
+    if (where === 'near' && player && player.alive) {
+      for (let k = 0; k < 40 && !pos; k++) {
+        const a = rand(0, 6.283), d = rand(260, 650), x = player.x + Math.cos(a) * d, y = player.y + Math.sin(a) * d;
+        if (x > 100 && y > 100 && x < ARENA - 100 && y < ARENA - 100 && freeSpot(x, y, t.r + 12)) pos = { x, y };
+      }
+    }
+    if (!pos) pos = randomFreePos(t.r + 12);
+    t.x = pos.x; t.y = pos.y; t.ai.wx = t.x; t.ai.wy = t.y;
+  }
+}
+const num = (id, d) => { const v = parseInt($(id).value, 10); return Number.isFinite(v) ? v : d; };
+function adminDo(fn) { if (!canAdmin()) return; fn(); buildAdmin(); }
+$('ad-close').addEventListener('click', hideMenu);
+$('ad-lv-add').addEventListener('click', () => adminDo(() => { const n = Math.max(1, num('ad-lv', 1)), ts = adminTargets(); ts.forEach(t => addLevels(t, n)); say('ad-msg', `Added ${n} level(s) to ${ts.length} tank(s).`, 'ok'); }));
+$('ad-lv-rem').addEventListener('click', () => adminDo(() => { const n = Math.max(1, num('ad-lv', 1)), ts = adminTargets(); ts.forEach(t => removeLevels(t, n)); say('ad-msg', `Removed up to ${n} level(s) from ${ts.length} tank(s).`, 'ok'); }));
+$('ad-pt-give').addEventListener('click', () => adminDo(() => { const n = Math.max(1, num('ad-pt', 1)), ts = adminTargets(); ts.forEach(t => { t.points += n; }); say('ad-msg', `Gave ${n} stat point(s) to ${ts.length} tank(s).`, 'ok'); }));
+$('ad-pt-take').addEventListener('click', () => adminDo(() => { const n = Math.max(1, num('ad-pt', 1)), ts = adminTargets(); ts.forEach(t => takePoints(t, n)); say('ad-msg', `Took ${n} stat point(s) from ${ts.length} tank(s).`, 'ok'); }));
+$('ad-kick').addEventListener('click', () => adminDo(() => {
+  const v = $('ad-target').value, ts = adminTargets().filter(t => v !== 'all' || t !== player);
+  if (!ts.length) return say('ad-msg', 'Nobody to kick.', 'err');
+  const kickingMe = ts.includes(player);
+  ts.forEach(kickTank);
+  if (!kickingMe) say('ad-msg', `Kicked ${ts.length} bot(s).`, 'ok');
+}));
+$('ad-ban').addEventListener('click', () => adminDo(() => {
+  if (!isHigh()) return say('ad-msg', 'Testers cannot ban.', 'err');
+  const ts = adminTargets();
+  if (ts.length === 1 && ts[0] === player) return say('ad-msg', "You can't ban yourself.", 'err');
+  say('ad-msg', "Ban only works on players, and there are no other players in the bot arena. Use 'Accounts on this device' to ban an account.", 'err');
+}));
+$('sp-go').addEventListener('click', () => adminDo(() => {
+  const n = clamp(num('sp-n', 1), 1, 40), lvl = clamp(num('sp-lv', 1), 1, MAX_LEVEL), type = $('sp-type').value;
+  adminSpawn(n, type, lvl, $('sp-where').value);
+  say('ad-msg', `Spawned ${n} bot(s).`, 'ok');
+}));
+document.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', () => {
+  if (!isHigh()) return say('ad-msg', 'Testers cannot ban or change roles.', 'err');
+  const act = b.dataset.acc, name = $('ad-user').value.trim().toLowerCase(), users = getUsers();
+  const rec = users.find(u => u.username.toLowerCase() === name);
+  if (!rec) return say('ad-msg', 'No account with that username on this device.', 'err');
+  if (roleOf(rec) === 'owner') return say('ad-msg', "You can't change the owner account.", 'err');
+  if (user && rec.username === user.username && act === 'ban') return say('ad-msg', "You can't ban yourself.", 'err');
+  if (myRole() === 'admin' && roleOf(rec) === 'admin' && (act === 'ban' || act === 'unadmin')) return say('ad-msg', 'Only the owner can do that to another admin.', 'err');
+  if (act === 'ban') rec.banned = true;
+  else if (act === 'unban') delete rec.banned;
+  else if (act === 'admin') rec.role = 'admin';
+  else if (act === 'tester') rec.role = 'tester';
+  else if (act === 'unadmin') { if (rec.role === 'admin') delete rec.role; }
+  else if (act === 'untester') { if (rec.role === 'tester') delete rec.role; }
+  setUsers(users); loadSession();
+  say('ad-msg', `Done: ${act} on ${rec.username}.`, 'ok');
+}));
 /* ---- progress: XP stays when you return to the menu, but you go back to the basic tank */
 const saveKey = () => 'tankioSave:' + (user ? user.username.toLowerCase() : 'guest');
 function saveProgress() {
@@ -1902,18 +2100,18 @@ const KEYMAP = {
 function pauseKey() {
   if (listening) { listening = null; buildSettings(); return; }
   if (menuOpen) {
-    if (inGame) { if (curScreen === 'pause') hideMenu(); else showScreen('pause'); }
+    if (inGame) { if (curScreen === 'pause' || curScreen === 'admin') hideMenu(); else showScreen('pause'); }
     else if (curScreen !== 'main') showScreen(curScreen === 'index' || curScreen === 'settings' ? backTo : 'main');
     return;
   }
   if (leaving) { leaving = null; return; }
-  if (showEvo) { showEvo = false; return; }
+  if (showEvo) showEvo = false;   // closes the evolution menu and still opens pause
   if (inGame && player && player.alive) showScreen('pause');
 }
 window.addEventListener('keydown', e => {
   if (listening) { e.preventDefault(); if (e.code === 'Escape' && bindOf('pause') !== 'Escape') { listening = null; buildSettings(); return; } assignBind(listening, e.code); listening = null; buildSettings(); return; }
   const tag = document.activeElement && document.activeElement.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.code === 'Escape') { document.activeElement.blur(); pauseKey(); } return; }
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') { if (e.code === 'Escape') { document.activeElement.blur(); pauseKey(); } return; }
   if (e.code === bindOf('pause')) { e.preventDefault(); if (!e.repeat) pauseKey(); return; }
   if (menuOpen) return;
   const k = KEYMAP[e.code];
@@ -1933,10 +2131,7 @@ canvas.addEventListener('mousedown', e => {
   mouse.x = e.clientX; mouse.y = e.clientY;
   if (player && player.alive) {
     if (inRect(evoBtn)) { showEvo = !showEvo; return; }
-    if (inRect(adminBtn)) {
-      if (player.level < MAX_LEVEL) addXp(player, costFor(player.level) - player.xp);   // +1 level
-      return;
-    }
+    if (canAdmin() && inRect(adminBtn)) { showScreen('admin'); return; }
     if (showEvo) {
       const hit = evoRows.find(r => r.avail && inRect(r));
       if (hit) { evolve(player, hit.cls); showEvo = false; return; }
@@ -1954,7 +2149,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 /* --------------------------------------------------------------------- loop */
 for (const type in SHAPES) for (let i = 0; i < SHAPES[type].target; i++) spawnShape(type);
-for (let i = 0; i < BOT_COUNT; i++) spawnBot();
+for (let i = 0; i < botTarget; i++) spawnBot();
 
 let last = performance.now(), acc = 0;
 function frame(now) {
