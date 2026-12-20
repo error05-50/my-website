@@ -87,13 +87,15 @@ const BULLET_LIFE = 2.0;
 // square = 2 hits, triangle = 7, pentagon = 19, hexagon = 43. xp is what each is worth.
 // home = how likely it is to spawn near the centre of the map, and within what radius.
 const SHAPES = {
-  sq:   { r: 20, hp: 10,  xp: 1,  dps: 8,  cost: 2, color: '#fff3a0', target: 330 },
-  tri:  { r: 23, hp: 49,  xp: 3,  dps: 12, cost: 3, color: '#ff6b6b', target: 70 },
-  pent: { r: 37, hp: 130, xp: 12, dps: 18, cost: 5, color: '#a97cf2', target: 26, home: { chance: 0.85, radius: 1100 } },
-  hex:  { r: 50, hp: 300, xp: 30, dps: 26, cost: 8, color: '#6fe3c1', target: 8,  home: { chance: 0.95, radius: 450 } },
+  sq:   { r: 20, hp: 10,  xp: 1,  dps: 8,  cost: 2,  color: '#fff3a0', target: 330 },
+  tri:  { r: 23, hp: 49,  xp: 3,  dps: 12, cost: 3,  color: '#ff6b6b', target: 70 },
+  pent: { r: 37, hp: 130, xp: 12, dps: 18, cost: 5,  color: '#a97cf2', target: 30, home: { chance: 0.85, radius: 1540 } },
+  hex:  { r: 50, hp: 300, xp: 30, dps: 26, cost: 8,  color: '#6fe3c1', target: 10, home: { chance: 0.95, radius: 630 } },
+  sept: { r: 58, hp: 650, xp: 80, dps: 34, cost: 12, color: '#ffb36b', target: 4,  home: { chance: 0.97, radius: 450 } },
 };
-const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon' };
-const MAX_LEVEL = 60, MAX_STAT = 7, EVOLVE_LEVEL = 15;
+const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon', sept: 'a septagon' };
+const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25;
+const CLASH = 0.5;   // how hard colliding bullets hit each other
 
 // XP (1 per square) needed to go from level N to N+1 (index 0 = level 1). Edit freely.
 const LEVEL_COST = [3, 5, 7, 10, 14, 18, 23, 28];
@@ -122,25 +124,81 @@ const STATS = [
   { key: 'reload',  name: 'Reload',        color: '#a76bf0' },
   { key: 'speed',   name: 'Movement Speed',     color: '#ef73b8' },
 ];
-// Evolutions. Multipliers apply on top of your stat upgrades. Values were tuned with 1v1 duel
-// simulations (equal level and stats) so each class lands near a 50% win rate against the others.
-// guns: off = sideways offset, w0/w1 = width at base/tip (machine gun is a trapezium), len = length,
-// ang = direction relative to the tank, dmg = damage multiplier for that barrel, br = bullet size (x tank radius).
-const G = o => Object.assign({ off: 0, ang: 0, dmg: 1, br: 0.42, w0: 0.84, w1: 0.84, len: 1.95 }, o);
-const CL = o => Object.assign({ fireRate: 1, dmg: 1, bSpeed: 1, body: 1, speed: 1, decay: 1, spread: 0, cr: 1, hpMul: 1, armor: 1, pattern: 'all', spikes: 0, guns: [], blurb: '' }, o);
+// Evolutions. Multipliers apply on top of your stat upgrades.
+// guns: off = sideways offset, start = where along the barrel line it begins, w0/w1 = width at base/tip,
+// len = length, ang = direction relative to the tank, dmg = damage multiplier for that barrel,
+// br = bullet size (x tank radius), fan = extra bullets at these angle offsets, spread = per-gun spread,
+// trap = fires a stationary spike instead of a bullet.
+// groups: which guns fire together; the tank cycles through the groups one volley at a time.
+const G = o => Object.assign({ off: 0, ang: 0, dmg: 1, br: 0.42, w0: 0.84, w1: 0.84, len: 1.95, start: 0 }, o);
+const CL = o => Object.assign({ fireRate: 1, dmg: 1, bSpeed: 1, body: 1, speed: 1, decay: 1, spread: 0, cr: 1, hpMul: 1, armor: 1,
+  groups: null, spikes: 0, spikeW: 0.44, hull: 'round', rear: false, guns: [], blurb: '' }, o);
+const TH = 2 * Math.PI / 3;
 const CLASSES = {
   basic:    CL({ name: 'Tank', guns: [G({})] }),
-  double:   CL({ name: 'Twin', fireRate: 1.3, dmg: 0.74, pattern: 'alt', blurb: 'Twin guns fire in turn, faster',
+
+  // ---- first evolutions (level 15)
+  double:   CL({ name: 'Twin', fireRate: 1.3, dmg: 0.74, groups: [[0], [1]], blurb: 'Twin guns, fast alternate fire',
                   guns: [G({ off: -0.4, w0: 0.62, w1: 0.62, br: 0.3 }), G({ off: 0.4, w0: 0.62, w1: 0.62, br: 0.3 })] }),
   machine:  CL({ name: 'Machine Gun', fireRate: 1.4, dmg: 0.8, decay: 1.2, spread: 0.2, blurb: 'Rapid spray, weak bullets',
-                  guns: [G({ w0: 0.5, w1: 1.05, len: 1.85, br: 0.38 })] }),
-  scout:    CL({ name: 'Sniper', fireRate: 0.7, dmg: 1.3, bSpeed: 1.0, blurb: 'Slow, hard, fast bullets',
+                  guns: [G({ w0: 0.5, w1: 1.35, len: 1.85, br: 0.38 })] }),
+  scout:    CL({ name: 'Scout', fireRate: 0.7, dmg: 1.3, bSpeed: 1.0, blurb: 'Slow, hard-hitting shots',
                   guns: [G({ w0: 0.55, w1: 0.55, len: 2.6, br: 0.28 })] }),
   shredder: CL({ name: 'Shredder', body: 1.3, speed: 1.1, cr: 1.3, hpMul: 1.12, spikes: 6, blurb: 'No gun. Spikes hurt' }),
-  flank:    CL({ name: 'Flank Guard', blurb: 'Back gun fires with the front',
+  flank:    CL({ name: 'Flank Guard', rear: true, blurb: 'Back gun fires with the front',
                   guns: [G({}), G({ ang: Math.PI, w0: 0.62, w1: 0.62, len: 1.6, br: 0.32, dmg: 0.8 })] }),
+
+  // ---- second evolutions (level 25)
+  fanTrio:  CL({ name: 'Fan Trio', fireRate: 1.25, groups: [[0, 2], [1]], blurb: 'Three guns side by side',
+                  guns: [G({ off: -0.5, w0: 0.5, w1: 0.5, len: 1.8, br: 0.24, dmg: 0.6 }), G({ off: 0, w0: 0.5, w1: 0.5, len: 2.05, br: 0.24, dmg: 0.6 }),
+                         G({ off: 0.5, w0: 0.5, w1: 0.5, len: 1.8, br: 0.24, dmg: 0.6 })] }),
+  triStar:  CL({ name: 'Tri-Star', fireRate: 1.1, dmg: 0.95, rear: true, blurb: 'Guns every 120 degrees',
+                  guns: [G({ w0: 0.66, w1: 0.66, len: 1.8, br: 0.34 }), G({ ang: TH, w0: 0.66, w1: 0.66, len: 1.8, br: 0.34 }), G({ ang: -TH, w0: 0.66, w1: 0.66, len: 1.8, br: 0.34 })] }),
+  twinPair: CL({ name: 'Twin Pair', fireRate: 1.3, dmg: 0.72, groups: [[0, 3], [1, 2]], rear: true, blurb: 'Twin guns front and back',
+                  guns: [G({ off: -0.4, w0: 0.6, w1: 0.6, br: 0.3 }), G({ off: 0.4, w0: 0.6, w1: 0.6, br: 0.3 }),
+                         G({ ang: Math.PI, off: -0.4, w0: 0.6, w1: 0.6, br: 0.3 }), G({ ang: Math.PI, off: 0.4, w0: 0.6, w1: 0.6, br: 0.3 })] }),
+  mist:     CL({ name: 'Mist Gun', fireRate: 1.5, decay: 1.2, blurb: 'Spray cannon with a mini sprayer',
+                  guns: [G({ w0: 0.55, w1: 1.15, len: 1.65, br: 0.3, dmg: 0.5, spread: 0.2 }),
+                         G({ start: 1.2, w0: 0.38, w1: 0.62, len: 1.15, br: 0.22, dmg: 0.5, spread: 0.05 })] }),
+  scatter:  CL({ name: 'Scatter', fireRate: 0.85, decay: 1.4, blurb: 'Fires 3 small pellets at once',
+                  guns: [G({ w0: 0.7, w1: 1.25, len: 1.55, br: 0.2, dmg: 0.5, fan: [-0.22, 0, 0.22], spread: 0.05 })] }),
+  longshot: CL({ name: 'Longshot', fireRate: 0.6, dmg: 1.8, bSpeed: 1.1, blurb: 'Very long, very hard-hitting',
+                  guns: [G({ w0: 0.5, w1: 0.5, len: 3.1, br: 0.3 })] }),
+  caltrop:  CL({ name: 'Caltrop', fireRate: 0.8, hull: 'square', botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes that hurt on touch',
+                  guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
+  sprint:   CL({ name: 'Sprint Guard', speed: 1.2, rear: true, blurb: 'Fast: 1 front gun, 2 rear',
+                  guns: [G({ w0: 0.7, w1: 0.7, len: 1.85, br: 0.36 }),
+                         G({ ang: Math.PI, off: -0.4, w0: 0.5, w1: 0.5, len: 1.6, br: 0.26, dmg: 0.6 }), G({ ang: Math.PI, off: 0.4, w0: 0.5, w1: 0.5, len: 1.6, br: 0.26, dmg: 0.6 })] }),
+  deca:     CL({ name: 'Deca Shredder', body: 1.3, speed: 1.25, cr: 1.3, hpMul: 1.12, spikes: 10, spikeW: 0.24, blurb: '10 spikes, extra fast' }),
+  buzzsaw:  CL({ name: 'Buzzsaw', body: 1.4, speed: 1.0, cr: 1.65, hpMul: 1.12, spikes: 10, spikeW: 0.2, blurb: '10 tall spikes, long reach' }),
+  hybrid:   CL({ name: 'Hybrid', body: 1.15, speed: 1.0, cr: 1.3, hpMul: 1.12, spikes: 6, fireRate: 0.9, blurb: 'Spikes plus a centre cannon',
+                  guns: [G({ w0: 0.7, w1: 0.7, len: 1.7, dmg: 0.9 })] }),
 };
+// Balance tuning from duel testing: level-25 evolutions at equal level and stats.
+Object.assign(CLASSES.mist,     { fireRate: 0.95 });
+Object.assign(CLASSES.fanTrio,  { fireRate: 1.1 });
+Object.assign(CLASSES.triStar,  { dmg: 0.88, fireRate: 1.0 });
+Object.assign(CLASSES.twinPair, { dmg: 0.7 });
+Object.assign(CLASSES.sprint,   { speed: 1.0, dmg: 0.9 });
+Object.assign(CLASSES.scatter,  { fireRate: 1.0, dmg: 1.1 });
+Object.assign(CLASSES.longshot, { dmg: 1.5 });
+Object.assign(CLASSES.caltrop,  { fireRate: 1.3, dmg: 2.4, hpMul: 1.5, body: 1.5, speed: 1.05 });
+Object.assign(CLASSES.deca,     { body: 1.5, hpMul: 1.3 });
+Object.assign(CLASSES.buzzsaw,  { body: 1.7, hpMul: 1.3, speed: 1.05 });
+Object.assign(CLASSES.hybrid,   { body: 1.4, hpMul: 1.4, fireRate: 1.2, dmg: 1.3 });
 const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank'];
+const EVO3 = {
+  double:   ['fanTrio', 'triStar', 'twinPair'],
+  machine:  ['mist', 'scatter'],
+  scout:    ['longshot', 'caltrop'],
+  flank:    ['triStar', 'twinPair', 'sprint'],
+  shredder: ['deca', 'buzzsaw', 'hybrid'],
+};
+const isRammer = t => CLASSES[t.cls].guns.length === 0;   // gunless tanks have to ram things
+function evolveOptions(t) {
+  if (t.cls === 'basic') return t.level >= EVOLVE_LEVEL ? EVOLUTIONS : [];
+  return t.level >= EVOLVE2_LEVEL ? (EVO3[t.cls] || []) : [];
+}
 
 const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpeed: 1.5, regen: 1, body: 1 };
 
@@ -153,7 +211,11 @@ const WALLS = (() => {
     [1500,1570,70,330],[1500,2100,70,330],[2430,1570,70,330],[2430,2100,70,330],
     // small blocks around the box
     [1000,1950,160,100],[2840,1950,160,100],[1950,1000,100,160],[1950,2840,100,160],
-  ].map(([x, y, w, h]) => [x + O, y + O, w, h]);
+  ].map(([x, y, w, h]) => {
+    // the middle section is 1.4x wider (wall thickness stays the same)
+    const S = 1.4, sc = v => (v === T ? v : v * S);
+    return [C + (x - 2000) * S, C + (y - 2000) * S, sc(w), sc(h)];
+  });
   // an L-shaped bunker in every corner
   for (const sx of [0, 1]) for (const sy of [0, 1]) {
     list.push([sx ? ARENA - K - L : K, sy ? ARENA - K - T : K, L, T]);
@@ -218,7 +280,7 @@ const freeSpot = (x, y, r) => !WALLS.some(w => hitRect(x, y, r + 10, w));
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, dpr = 1, ui = 1;
-let tanks = [], bullets = [], squares = [], fx = [];
+let tanks = [], bullets = [], squares = [], fx = [], traps = [];
 let player = null;
 let sqTimer = 0, autoFire = false, autoSpin = false;
 const cam = { x: ARENA / 2, y: ARENA / 2, s: 0 };
@@ -254,7 +316,7 @@ function randomFreePos(r, avoid = 0) {
 /* ------------------------------------------------------------------- tanks */
 function recalc(t) {
   const old = t.maxHp, s = t.st;
-  t.r = 25 * Math.pow(1.01, t.level - 1);
+  t.r = 25 * Math.pow(1.01, Math.min(t.level, 60) - 1);   // size stops growing at level 60
   t.maxHp = (35 + 2 * (t.level - 1) + 20 * s.maxHp) * CLASSES[t.cls].hpMul;
   if (old > 0) t.hp *= t.maxHp / old;
   t.reloadTime = 0.6 * Math.pow(0.9, s.reload);
@@ -263,7 +325,7 @@ function recalc(t) {
   t.bulletHp = 2 + 2 * s.bHealth;
   t.bodyDps = 20 * (1 + 0.4 * s.body);
   t.bodyCost = 3 + s.body;
-  t.maxSpeed = 300 * (1 + 0.07 * s.speed) * Math.pow(0.992, t.level - 1);
+  t.maxSpeed = 300 * (1 + 0.07 * s.speed) * Math.pow(0.992, Math.min(t.level, 60) - 1);
   const C = CLASSES[t.cls];
   t.cr = t.r * C.cr;
   t.reloadTime /= C.fireRate;
@@ -332,7 +394,7 @@ function addXp(t, amount) {
 }
 
 function evolve(t, cls) {
-  if (!CLASSES[cls] || t.cls !== 'basic') return;
+  if (!evolveOptions(t).includes(cls)) return;
   t.cls = cls;
   t.recoils = CLASSES[cls].guns.map(() => 0);
   t.altIdx = 0;
@@ -340,9 +402,10 @@ function evolve(t, cls) {
 }
 
 function botEvolve(t) {
-  const cls = pick(EVOLUTIONS);
-  evolve(t, cls);
-  if (cls === 'shredder') t.ai.persona = 'aggressive';   // a gunless tank has to get close
+  const opts = evolveOptions(t);
+  if (!opts.length) return;
+  evolve(t, pick(opts));
+  if (isRammer(t)) t.ai.persona = 'aggressive';   // a gunless tank has to get close
 }
 
 function upgrade(t, i) {
@@ -368,17 +431,30 @@ function botUpgrade(t) {
 function shoot(t) {
   const C = CLASSES[t.cls];
   if (!C.guns.length) return;
-  const list = C.pattern === 'alt' ? [t.altIdx++ % C.guns.length] : C.guns.map((_, i) => i);
+  const groups = C.groups || [C.guns.map((_, i) => i)];
+  const list = groups[t.altIdx++ % groups.length];
   for (const i of list) {
     const g = C.guns[i], a = t.angle + g.ang;
-    const c = Math.cos(a), sn = Math.sin(a), len = t.r * g.len, lat = t.r * g.off;
-    const sa = a + (t.spread ? rand(-t.spread, t.spread) : 0);
-    bullets.push({
-      x: t.x + c * len - sn * lat, y: t.y + sn * len + c * lat,
-      vx: Math.cos(sa) * t.bulletSpeed, vy: Math.sin(sa) * t.bulletSpeed,
-      r: t.r * g.br, dmg: t.bulletDmg * g.dmg, hp: t.bulletHp,
-      owner: t, color: t.color, life: t.bulletLife, dead: false,
-    });
+    const c = Math.cos(a), sn = Math.sin(a), len = t.r * (g.start + g.len), lat = t.r * g.off;
+    const px = t.x + c * len - sn * lat, py = t.y + sn * len + c * lat;
+    const sp = g.spread !== undefined ? g.spread : t.spread;
+    if (g.trap) {
+      const sa = a + (sp ? rand(-sp, sp) : 0), hp = t.bulletHp * 2.5;
+      traps.push({ x: px, y: py, vx: Math.cos(sa) * t.bulletSpeed * 0.6, vy: Math.sin(sa) * t.bulletSpeed * 0.6,
+        r: t.r * 0.42, hp, maxHp: hp, dmg: t.bulletDmg * g.dmg, owner: t, color: t.color, life: 14, rot: rand(0, 6.28), hitT: 0, dead: false });
+      let n = 0;   // keep at most 14 per tank, oldest go first
+      for (let k = traps.length - 1; k >= 0; k--) if (traps[k].owner === t && !traps[k].dead && ++n > 14) traps[k].dead = true;
+    } else {
+      for (const fo of (g.fan || [0])) {
+        const sa = a + fo + (sp ? rand(-sp, sp) : 0);
+        bullets.push({
+          x: px, y: py,
+          vx: Math.cos(sa) * t.bulletSpeed, vy: Math.sin(sa) * t.bulletSpeed,
+          r: t.r * g.br, dmg: t.bulletDmg * g.dmg, hp: t.bulletHp,
+          owner: t, color: t.color, life: t.bulletLife, dead: false,
+        });
+      }
+    }
     t.recoils[i] = 1;
     const kick = 55 * (g.br / 0.42);
     t.vx -= c * kick; t.vy -= sn * kick;
@@ -424,6 +500,37 @@ function killSquare(s, killer) {
   s.dead = true;
   fx.push({ k: 'square', type: s.type, color: s.color, x: s.x, y: s.y, rot: s.rot, t: 0, dur: 0.28 });
   if (killer && killer.alive) addXp(killer, s.xp);
+}
+
+function bulletClash() {
+  const cells = new Map();
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (b.dead) continue;
+    b.i = i;
+    const key = Math.floor(b.x / 90) * 100000 + Math.floor(b.y / 90);
+    let arr = cells.get(key);
+    if (!arr) cells.set(key, arr = []);
+    arr.push(b);
+  }
+  for (const b of bullets) {
+    if (b.dead) continue;
+    const cx = Math.floor(b.x / 90), cy = Math.floor(b.y / 90);
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const arr = cells.get((cx + ox) * 100000 + cy + oy);
+      if (!arr) continue;
+      for (const o of arr) {
+        if (b.dead) break;
+        if (o.i <= b.i || o.dead || o.owner === b.owner) continue;
+        const rr = b.r + o.r;
+        if ((b.x - o.x) ** 2 + (b.y - o.y) ** 2 >= rr * rr) continue;
+        const hb = o.dmg * CLASH, ho = b.dmg * CLASH;
+        b.hp -= hb; o.hp -= ho;
+        if (b.hp <= 0) killBullet(b);
+        if (o.hp <= 0) killBullet(o);
+      }
+    }
+  }
 }
 
 function killBullet(b) {
@@ -548,7 +655,7 @@ function steer(t, mx, my, goal) {
 function botControl(t, dt) {
   const ai = t.ai, P = PERSONA[ai.persona];
   if (t.points > 0) botUpgrade(t);
-  if (t.level >= EVOLVE_LEVEL && t.cls === 'basic') botEvolve(t);
+  if (evolveOptions(t).length) botEvolve(t);
   let o = ai.target;
   if (ai.mode !== 'wander' && ai.mode !== 'camp' && !(o && !o.dead && o.alive !== false)) ai.timer = 0;
   ai.timer -= dt;
@@ -572,10 +679,11 @@ function botControl(t, dt) {
     tx = o.x + (o.vx || 0) * lead; ty = o.y + (o.vy || 0) * lead;
     const nx = dx / d, ny = dy / d;
     if (ai.mode === 'fight') {
-      if (d > P.far) { mx = nx; my = ny; } else if (d < P.near) { mx = -nx; my = -ny; }
+      const C0 = CLASSES[t.cls], far = C0.botFar || P.far, near = C0.botNear || P.near;
+      if (d > far) { mx = nx; my = ny; } else if (d < near) { mx = -nx; my = -ny; }
       mx += -ny * ai.strafe * 0.6; my += nx * ai.strafe * 0.6;
-      maxRange = P.range;
-      if (t.cls === 'shredder') { mx = nx; my = ny; }   // ram it
+      maxRange = C0.botRange || P.range;
+      if (isRammer(t)) { mx = nx; my = ny; }   // ram it
     } else if (ai.mode === 'flee') {
       mx = -nx - ny * ai.strafe * 0.4; my = -ny + nx * ai.strafe * 0.4;
       maxRange = 600;
@@ -586,7 +694,7 @@ function botControl(t, dt) {
     } else {
       if (d > 240) { mx = nx; my = ny; goal = d - 60; } else { mx = -ny * ai.strafe * 0.3; my = nx * ai.strafe * 0.3; }
       maxRange = 620;
-      if (t.cls === 'shredder') { mx = nx; my = ny; goal = d; }
+      if (isRammer(t)) { mx = nx; my = ny; goal = d; }
     }
   } else {
     const camping = ai.mode === 'camp';
@@ -604,11 +712,11 @@ function botControl(t, dt) {
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
 
-  if (t.cls === 'shredder') maxRange = 0;
+  if (isRammer(t)) maxRange = 0;
   let fire = false;
   if (tx !== null) {
     const farming = ai.mode === 'farm';
-    const des = Math.atan2(ty - t.y, tx - t.x) + ai.aimErr + (t.cls === 'flank' && ai.mode === 'flee' ? Math.PI : 0);
+    const des = Math.atan2(ty - t.y, tx - t.x) + ai.aimErr + (CLASSES[t.cls].rear && ai.mode === 'flee' ? Math.PI : 0);
     const rate = farming ? 2.2 : (ai.mode === 'hold' ? 3.5 : (ai.mode === 'wander' || ai.mode === 'camp') ? 3 : 5);
     const diff = angDiff(des, t.angle), mt = rate * dt;
     t.angle += clamp(diff, -mt, mt);
@@ -691,6 +799,18 @@ function tick(dt) {
     for (const w of WALLS) if (hitRect(b.x, b.y, b.r * 0.6, w)) { killBullet(b); break; }
   }
 
+  // spikes dropped by Caltrops: slide to a stop, then sit still
+  for (const p of traps) {
+    if (p.dead) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.dead = true; continue; }
+    const f = Math.pow(0.97, dt * 60);
+    p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt;
+    p.hitT = Math.max(0, p.hitT - dt);
+    for (const w of WALLS) pushOut(p, p.r, w);
+    bound(p, p.r);
+  }
+
   // squares drift
   for (const s of squares) {
     if (s.dead) continue;
@@ -703,6 +823,9 @@ function tick(dt) {
     s.rot += s.rotV * dt;
     s.hitT = Math.max(0, s.hitT - dt);
   }
+
+  // bullets from different tanks destroy each other (stats decide who survives)
+  bulletClash();
 
   // bullets vs squares
   for (const b of bullets) {
@@ -731,6 +854,34 @@ function tick(dt) {
         b.hp -= t.bodyCost;
         hurtTank(t, b.dmg * CLASSES[t.cls].armor, b.owner, null);
         if (b.hp <= 0) { killBullet(b); break; }
+      }
+    }
+  }
+
+  // bullets vs spikes
+  for (const b of bullets) {
+    if (b.dead) continue;
+    for (const p of traps) {
+      if (p.dead || p.owner === b.owner) continue;
+      const rr = b.r + p.r;
+      if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < rr * rr) {
+        p.hp -= b.dmg; p.hitT = 0.1; b.hp -= 2;
+        if (p.hp <= 0) p.dead = true;
+        if (b.hp <= 0) { killBullet(b); break; }
+      }
+    }
+  }
+  // touching an enemy spike hurts, and wears the spike down
+  for (const t of tanks) {
+    if (!t.alive) continue;
+    for (const p of traps) {
+      if (p.dead || p.owner === t) continue;
+      const rr = t.r * 0.9 + p.r;
+      if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < rr * rr) {
+        hurtTank(t, p.dmg * 1.2 * dt, p.owner, null);
+        p.hp -= t.bodyDps * 0.5 * dt; p.hitT = 0.1;
+        if (p.hp <= 0) p.dead = true;
+        if (!t.alive) break;
       }
     }
   }
@@ -816,15 +967,16 @@ function tick(dt) {
 
   // cleanup
   bullets = bullets.filter(b => !b.dead);
+  traps = traps.filter(p => !p.dead);
   squares = squares.filter(s => !s.dead);
   for (const f of fx) f.t += dt;
   fx = fx.filter(f => f.t < f.dur);
 
   sqTimer -= dt;
   if (sqTimer <= 0) {
-    const cnt = { sq: 0, tri: 0, pent: 0, hex: 0 };
+    const cnt = { sq: 0, tri: 0, pent: 0, hex: 0, sept: 0 };
     for (const s of squares) cnt[s.type]++;
-    for (const type of ['hex', 'pent', 'tri', 'sq']) {
+    for (const type of ['sept', 'hex', 'pent', 'tri', 'sq']) {
       if (cnt[type] < SHAPES[type].target) { spawnShape(type); break; }
     }
     sqTimer = 0.06;
@@ -850,10 +1002,10 @@ function bar(x, y, w, h, frac, color, pad) {
     ctx.fillStyle = color; ctx.fill();
   }
 }
-function text(s, x, y, size, align = 'center', fill = '#fff') {
+function text(s, x, y, size, align = 'center', fill = '#fff', stroke = '#2b2f34') {
   ctx.font = `700 ${size}px Ubuntu, "Segoe UI", Arial, sans-serif`;
   ctx.textAlign = align; ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.2; ctx.strokeStyle = '#2b2f34';
+  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.2; ctx.strokeStyle = stroke;
   ctx.strokeText(s, x, y);
   ctx.fillStyle = fill; ctx.fillText(s, x, y);
 }
@@ -864,15 +1016,15 @@ function drawTank(o, alpha, sc) {
   const r = o.r, C = CLASSES[o.cls || 'basic'], hit = o.hitT || 0;
   const [f, s] = pal(o.color, hit);
   const [bf, bs] = pal(BARREL_COLOR, hit);
-  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, r * 0.14);
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(o.icon ? 1.2 : 3, r * 0.14);
 
-  // shredder: spinning spikes sit behind the hull
+  // spinning spikes sit behind the hull
   if (C.spikes) {
     ctx.save(); ctx.rotate(o.spin || 0);
     ctx.fillStyle = bf; ctx.strokeStyle = bs;
     for (let i = 0; i < C.spikes; i++) {
       ctx.save(); ctx.rotate(i * 2 * Math.PI / C.spikes);
-      ctx.beginPath(); ctx.moveTo(r * 0.8, -r * 0.44); ctx.lineTo(r * C.cr, 0); ctx.lineTo(r * 0.8, r * 0.44); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(r * 0.8, -r * C.spikeW); ctx.lineTo(r * C.cr, 0); ctx.lineTo(r * 0.8, r * C.spikeW); ctx.closePath();
       ctx.fill(); ctx.stroke();
       ctx.restore();
     }
@@ -883,7 +1035,7 @@ function drawTank(o, alpha, sc) {
   C.guns.forEach((g, i) => {
     const len = r * g.len - ((o.recoils && o.recoils[i]) || 0) * r * 0.25;
     const w0 = r * g.w0, w1 = r * g.w1;
-    ctx.save(); ctx.rotate(g.ang); ctx.translate(0, g.off * r);
+    ctx.save(); ctx.rotate(g.ang); ctx.translate(r * g.start, g.off * r);
     ctx.fillStyle = bf; ctx.strokeStyle = bs;
     ctx.beginPath(); ctx.moveTo(0, -w0 / 2); ctx.lineTo(len, -w1 / 2); ctx.lineTo(len, w1 / 2); ctx.lineTo(0, w0 / 2); ctx.closePath();
     ctx.fill(); ctx.stroke();
@@ -895,8 +1047,10 @@ function drawTank(o, alpha, sc) {
   });
 
   // hull
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fillStyle = f; ctx.strokeStyle = s; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = f; ctx.strokeStyle = s;
+  if (C.hull === 'square') polyPath(4, r * 1.32, -Math.PI / 4, r * 0.2);
+  else { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); }
+  ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 
@@ -921,7 +1075,8 @@ function drawShape(s, alpha, sc) {
   if (s.type === 'sq') polyPath(4, 24, -Math.PI / 4, 7);
   else if (s.type === 'tri') polyPath(3, 28, -Math.PI / 2, 7);
   else if (s.type === 'pent') polyPath(5, 42, -Math.PI / 2, 9);
-  else polyPath(6, 56, -Math.PI / 2, 11);
+  else if (s.type === 'hex') polyPath(6, 56, -Math.PI / 2, 11);
+  else polyPath(7, 68, -Math.PI / 2, 12);
   ctx.fill(); ctx.stroke();
   ctx.restore();
 }
@@ -969,6 +1124,17 @@ function drawWorld() {
     }
   }
 
+  // spikes on the ground
+  for (const p of traps) {
+    const [f, st] = pal(p.color, p.hitT);
+    ctx.save();
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, p.life / 0.6);
+    ctx.fillStyle = f; ctx.strokeStyle = st; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    polyPath(3, p.r * 1.5, -Math.PI / 2, 3);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   // bullets (fade and swell as they expire)
   for (const b of bullets) {
     const a = Math.min(1, b.life / 0.3);
@@ -1011,11 +1177,11 @@ function drawHUD(dt) {
     const y = ly + i * 21 * u, h = 17 * u;
     const frac = Math.max(0.05, b.level / top);
     bar(lx, y, lw, h, frac, b.color, 2 * u);
-    text(`${b.name} - Lvl ${b.level}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
-    // the tank they're driving, at the end of the level bar
+    // the tank they're driving, at the end of the level bar (drawn first so the text sits on top)
     const fw = Math.max(h - 4 * u, (lw - 4 * u) * frac);
     const ix = Math.min(lx + lw - h * 0.55, lx + 2 * u + fw - h * 0.1);
-    drawTank({ x: ix, y: y + h / 2, r: h * 0.42, angle: 0, color: b.color, cls: b.cls, spin: 0.3, hitT: 0, recoils: [] }, 1, 1);
+    drawTank({ x: ix, y: y + h / 2, r: h * 0.42, angle: 0, color: b.color, cls: b.cls, spin: 0.3, hitT: 0, recoils: [], icon: true }, 1, 1);
+    text(`${b.name} - Lvl ${b.level}`, lx + lw / 2, y + h / 2 + 1, 11.5 * u);
   });
   if (t && t.alive) text(`Kills: ${t.kills}`, lx + lw / 2, ly + 10 * 21 * u + 10 * u, 17 * u);
 
@@ -1084,20 +1250,22 @@ function drawHUD(dt) {
   text(label, cx, xbY + xbH / 2 + 1, 13.5 * u);
   bar(cx - hbW / 2, hbY, hbW, hbH, t.hp / t.maxHp, HEAL_COLOR, 2.5 * u);
 
-  // evolution picker (top left) once you reach the evolve level
+  // evolution picker (top left), light cards so the spikes show up
   evoRows.length = 0;
-  if (t.cls === 'basic' && t.level >= EVOLVE_LEVEL) {
-    const ex = 16 * u, cw = 250 * u, ch = 54 * u, eg = 6 * u;
+  const opts = evolveOptions(t);
+  if (opts.length) {
+    const ex = 16 * u, cw = 270 * u, ch = 54 * u, eg = 6 * u;
     let ey = 44 * u;
     text('Choose an evolution', ex + 4 * u, 24 * u, 17 * u, 'left', '#ffe66d');
-    EVOLUTIONS.forEach(k => {
+    opts.forEach(k => {
       const hover = mouse.x >= ex && mouse.x <= ex + cw && mouse.y >= ey && mouse.y <= ey + ch;
+      const bg = hover ? '#f7f9fb' : '#e1e5ea';
       evoRows.push({ x: ex, y: ey, w: cw, h: ch, cls: k });
-      rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = hover ? 'rgba(92,99,108,0.95)' : 'rgba(61,66,72,0.88)'; ctx.fill();
-      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? '#fff' : 'rgba(0,0,0,0.25)'; ctx.stroke();
-      drawTank({ x: ex + 30 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: t.color, cls: k, spin: 0.3, hitT: 0 }, 1, 1);
-      text(CLASSES[k].name, ex + 66 * u, ey + 19 * u, 15 * u, 'left');
-      text(CLASSES[k].blurb, ex + 66 * u, ey + 39 * u, 10.5 * u, 'left', '#d6dade');
+      rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = bg; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? '#2b2f34' : '#9aa1aa'; ctx.stroke();
+      drawTank({ x: ex + 28 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: t.color, cls: k, spin: 0.3, hitT: 0, icon: true }, 1, 1);
+      text(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, 'left', '#2b2f34', bg);
+      text(CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, 'left', '#4a5058', bg);
       ey += ch + eg;
     });
   }
@@ -1114,7 +1282,7 @@ function render(dt) {
   if (player && player.alive) f = player;
   else if (!player) f = tanks.find(t => t.alive) || null;
   const lvl = f ? f.level : (player ? player.level : 1);
-  const ts = Math.min(W / 16, H / 9) / (112 * Math.pow(1.01, (lvl - 1) / 2));
+  const ts = Math.min(W / 16, H / 9) / (112 * Math.pow(1.01, (Math.min(lvl, 60) - 1) / 2));
   if (!cam.s) cam.s = ts;
   cam.s += (ts - cam.s) * (1 - Math.exp(-4 * dt));
   if (f) {
@@ -1189,7 +1357,7 @@ canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.cli
 canvas.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (player && player.alive && player.cls === 'basic' && player.level >= EVOLVE_LEVEL) {
+  if (player && player.alive && evolveOptions(player).length) {
     for (const r of evoRows) {
       if (mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h) { evolve(player, r.cls); return; }
     }
