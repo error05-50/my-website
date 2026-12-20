@@ -94,7 +94,7 @@ const SHAPES = {
   sept: { r: 58, hp: 650, xp: 80, dps: 34, cost: 12, color: '#ffb36b', target: 4,  home: { chance: 0.97, radius: 450 } },
 };
 const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon', sept: 'a septagon' };
-const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25;
+const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25, EVOLVE3_LEVEL = 50;
 const CLASH = 0.5;   // how hard colliding bullets hit each other
 
 // XP (1 per square) needed to go from level N to N+1 (index 0 = level 1). Edit freely.
@@ -130,10 +130,14 @@ const STATS = [
 // br = bullet size (x tank radius), fan = extra bullets at these angle offsets, spread = per-gun spread,
 // trap = fires a stationary spike instead of a bullet.
 // groups: which guns fire together; the tank cycles through the groups one volley at a time.
-const G = o => Object.assign({ off: 0, ang: 0, dmg: 1, br: 0.42, w0: 0.84, w1: 0.84, len: 1.95, start: 0 }, o);
+const G = o => Object.assign({ off: 0, ang: 0, dmg: 1, br: 0.42, w0: 0.84, w1: 0.84, len: 1.95, start: 0, kick: 1 }, o);
 const CL = o => Object.assign({ fireRate: 1, dmg: 1, bSpeed: 1, body: 1, speed: 1, decay: 1, spread: 0, cr: 1, hpMul: 1, armor: 1,
-  groups: null, spikes: 0, spikeW: 0.44, hull: 'round', rear: false, guns: [], blurb: '' }, o);
+  groups: null, spikes: 0, spikeW: 0.44, hull: 'round', rear: false, spinRate: 1, sweep: 0, guns: [], blurb: '' }, o);
 const TH = 2 * Math.PI / 3;
+const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i * 2 * Math.PI / n));   // n guns spaced evenly around the tank
+// two pairs of small rear cannons; their recoil pushes the tank forward
+const boosters = (spread, dmg) => [-1, 1].flatMap(sd => [-1, 1].map(o =>
+  G({ ang: Math.PI + sd * spread, off: o * 0.2, w0: 0.3, w1: 0.3, len: 1.3, br: 0.16, dmg, kick: 1.6 })));
 const CLASSES = {
   basic:    CL({ name: 'Tank', guns: [G({})] }),
 
@@ -144,7 +148,7 @@ const CLASSES = {
                   guns: [G({ w0: 0.5, w1: 1.35, len: 1.85, br: 0.38 })] }),
   scout:    CL({ name: 'Scout', fireRate: 0.7, dmg: 1.3, bSpeed: 1.0, blurb: 'Slow, hard-hitting shots',
                   guns: [G({ w0: 0.55, w1: 0.55, len: 2.6, br: 0.28 })] }),
-  shredder: CL({ name: 'Shredder', minLevel: 20, body: 1.3, speed: 1.1, cr: 1.3, hpMul: 1.12, spikes: 6, blurb: 'No gun. Spikes hurt' }),
+  shredder: CL({ name: 'Shredder', body: 1.3, speed: 1.1, cr: 1.3, hpMul: 1.12, spikes: 6, blurb: 'No gun. Spikes hurt' }),
   flank:    CL({ name: 'Flank Guard', rear: true, blurb: 'Back gun fires with the front',
                   guns: [G({}), G({ ang: Math.PI, w0: 0.62, w1: 0.62, len: 1.6, br: 0.32, dmg: 0.8 })] }),
 
@@ -158,13 +162,14 @@ const CLASSES = {
                   guns: [G({ off: -0.4, w0: 0.6, w1: 0.6, br: 0.3 }), G({ off: 0.4, w0: 0.6, w1: 0.6, br: 0.3 }),
                          G({ ang: Math.PI, off: -0.4, w0: 0.6, w1: 0.6, br: 0.3 }), G({ ang: Math.PI, off: 0.4, w0: 0.6, w1: 0.6, br: 0.3 })] }),
   mist:     CL({ name: 'Mist Gun', fireRate: 1.5, decay: 1.2, blurb: 'Spray cannon with a mini sprayer',
-                  guns: [G({ w0: 0.55, w1: 1.15, len: 1.65, br: 0.3, dmg: 0.5, spread: 0.2 }),
-                         G({ start: 1.2, w0: 0.38, w1: 0.62, len: 1.15, br: 0.22, dmg: 0.5, spread: 0.05 })] }),
+                  // the small sprayer is listed first so it is drawn underneath the big one
+                  guns: [G({ start: 1.2, w0: 0.38, w1: 0.62, len: 1.15, br: 0.22, dmg: 0.5, spread: 0.05 }),
+                         G({ w0: 0.55, w1: 1.15, len: 1.65, br: 0.3, dmg: 0.5, spread: 0.2 })] }),
   scatter:  CL({ name: 'Scatter', fireRate: 0.85, decay: 1.4, blurb: 'Fires 3 small pellets at once',
                   guns: [G({ w0: 0.7, w1: 1.25, len: 1.55, br: 0.2, dmg: 0.5, fan: [-0.22, 0, 0.22], spread: 0.05 })] }),
   longshot: CL({ name: 'Longshot', fireRate: 0.6, dmg: 1.8, bSpeed: 1.1, blurb: 'Very long, very hard-hitting',
                   guns: [G({ w0: 0.5, w1: 0.5, len: 3.1, br: 0.3 })] }),
-  caltrop:  CL({ name: 'Caltrop', fireRate: 0.8, hull: 'square', botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes that hurt on touch',
+  caltrop:  CL({ name: 'Spiker', fireRate: 0.8, hull: 'square', botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes that hurt on touch',
                   guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
   sprint:   CL({ name: 'Sprint Guard', speed: 1.2, rear: true, blurb: 'Fast: 1 front gun, 2 rear',
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.85, br: 0.36 }),
@@ -173,6 +178,31 @@ const CLASSES = {
   buzzsaw:  CL({ name: 'Buzzsaw', body: 1.4, speed: 1.0, cr: 1.65, hpMul: 1.12, spikes: 10, spikeW: 0.2, blurb: '10 tall spikes, long reach' }),
   hybrid:   CL({ name: 'Hybrid', body: 1.15, speed: 1.0, cr: 1.3, hpMul: 1.12, spikes: 6, fireRate: 0.9, blurb: 'Spikes plus a centre cannon',
                   guns: [G({ w0: 0.7, w1: 0.7, len: 1.7, dmg: 0.9 })] }),
+
+  // ---- third evolutions (level 50)
+  penta:    CL({ name: 'Penta Burst', fireRate: 1.4, dmg: 0.5, groups: [[0], [1, 4], [2, 3]], rear: true, blurb: 'Five guns around the tank',
+                  guns: ring(5, a => G({ ang: a, w0: 0.5, w1: 0.5, len: 1.8, br: 0.24 })) }),
+  quad:     CL({ name: 'Quad-Star', fireRate: 1.0, dmg: 0.79, rear: true, blurb: 'Four guns, one every 90 degrees',
+                  guns: ring(4, a => G({ ang: a, w0: 0.62, w1: 0.62, len: 1.8, br: 0.34 })) }),
+  triTwin:  CL({ name: 'Tri-Twin', fireRate: 1.3, dmg: 0.66, groups: [[0, 2, 4], [1, 3, 5]], rear: true, blurb: 'Three twin-gun pods',
+                  guns: [0, TH, -TH].flatMap(a => [G({ ang: a, off: -0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 }), G({ ang: a, off: 0.3, w0: 0.5, w1: 0.5, len: 1.8, br: 0.26 })]) }),
+  shotgun:  CL({ name: 'Blunderbuss', fireRate: 0.8, decay: 1.3, spread: 0.06, blurb: 'Five-barrel shotgun blast',
+                  guns: [G({ w0: 0.7, w1: 0.7, len: 1.95, br: 0.28, dmg: 0.5 }),
+                         G({ off: -0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }), G({ off: 0.48, w0: 0.5, w1: 0.5, len: 1.8, br: 0.22, dmg: 0.4 }),
+                         G({ off: -0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 }), G({ off: 0.82, w0: 0.34, w1: 0.34, len: 1.6, br: 0.17, dmg: 0.3 })] }),
+  spammer:  CL({ name: 'Hailstorm', fireRate: 2.6, dmg: 0.3, decay: 1.3, spread: 0.2, groups: [[0], [1]], blurb: 'Endless tiny bullets',
+                  guns: [G({ off: -0.3, w0: 0.4, w1: 0.55, len: 1.75, br: 0.17 }), G({ off: 0.3, w0: 0.4, w1: 0.55, len: 1.75, br: 0.17 })] }),
+  rail:     CL({ name: 'Railgun', fireRate: 0.42, dmg: 2.4, bSpeed: 1.25, blurb: 'Huge, slow, devastating shots',
+                  guns: [G({ w0: 0.45, w1: 0.45, len: 3.6, br: 0.3 })] }),
+  doubleSpiker: CL({ name: 'Double Spiker', fireRate: 1.3, dmg: 2.2, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05,
+                  botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes front and back',
+                  guns: [G({ w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true }), G({ ang: Math.PI, w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })] }),
+  rocket:   CL({ name: 'Rocketeer', speed: 1.1, blurb: 'Rear cannons boost you forward',
+                  guns: [G({ w0: 0.7, w1: 0.7, len: 1.9, br: 0.36 }), ...boosters(0.6, 0.3)] }),
+  urchin:   CL({ name: 'Urchin', body: 1.7, speed: 1.08, cr: 1.7, hpMul: 1.7, spikes: 20, spikeW: 0.11, blurb: '20 long spikes' }),
+  shuriken: CL({ name: 'Shuriken', body: 1.6, speed: 1.15, cr: 1.7, hpMul: 1.2, spikes: 4, spikeW: 0.55, sweep: 0.55, spinRate: 3.5, blurb: 'Blades spinning at insane speed' }),
+  booster:  CL({ name: 'Thruster', speed: 1.15, body: 1.2, hpMul: 1.3, blurb: 'Wedge head, rear boosters',
+                  guns: [G({ w0: 1.25, w1: 0.4, len: 1.7, br: 0.34 }), ...boosters(0.75, 0.3)] }),
 };
 // Balance tuning from duel testing: level-25 evolutions at equal level and stats.
 Object.assign(CLASSES.mist,     { fireRate: 0.95 });
@@ -186,6 +216,15 @@ Object.assign(CLASSES.caltrop,  { fireRate: 1.3, dmg: 2.4, hpMul: 1.5, body: 1.5
 Object.assign(CLASSES.deca,     { body: 1.5, hpMul: 1.3 });
 Object.assign(CLASSES.buzzsaw,  { body: 1.7, hpMul: 1.7, speed: 1.05 });
 Object.assign(CLASSES.hybrid,   { body: 1.4, hpMul: 1.4, fireRate: 1.2, dmg: 1.3 });
+// Upgrade nerfs: these stat upgrades are only 0.85x as effective on these evolutions.
+Object.assign(CLASSES.mist,     { statMul: { bDmg: 0.85 } });
+Object.assign(CLASSES.longshot, { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.twinPair, { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.triStar,  { statMul: { bDmg: 0.85 } });
+Object.assign(CLASSES.sprint,   { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.caltrop,  { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.hybrid,   { statMul: { bDmg: 0.85 } });
+for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 } });   // Spike Damage
 const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank'];
 const EVO3 = {
   double:   ['fanTrio', 'triStar', 'twinPair'],
@@ -194,10 +233,42 @@ const EVO3 = {
   flank:    ['triStar', 'twinPair', 'sprint'],
   shredder: ['deca', 'buzzsaw', 'hybrid'],
 };
+const EVO4 = {
+  fanTrio:  ['penta'],
+  triStar:  ['quad', 'triTwin'],
+  twinPair: ['quad', 'triTwin'],
+  mist:     ['shotgun', 'spammer'],
+  scatter:  ['shotgun', 'spammer'],
+  longshot: ['rail'],
+  caltrop:  ['doubleSpiker'],
+  sprint:   ['rocket'],
+  deca:     ['urchin'],
+  buzzsaw:  ['urchin', 'shuriken'],
+  hybrid:   ['booster'],
+};
+// Level-50 balance tuning (duel tests at equal level and stats).
+Object.assign(CLASSES.penta,        { groups: null, dmg: 0.91, fireRate: 1.3 });
+Object.assign(CLASSES.quad,         { dmg: 0.88, fireRate: 1.3 });
+Object.assign(CLASSES.triTwin,      { dmg: 0.88 });
+Object.assign(CLASSES.shotgun,      { fireRate: 0.52 });
+Object.assign(CLASSES.spammer,      { dmg: 0.45 });
+Object.assign(CLASSES.doubleSpiker, { hpMul: 1.8, body: 1.8, dmg: 3.0 });
+Object.assign(CLASSES.booster,      { hpMul: 0.95, speed: 1.0 });
+Object.assign(CLASSES.urchin,       { hpMul: 1.0, body: 0.95 });
+Object.assign(CLASSES.shuriken,     { hpMul: 0.9, body: 0.95 });
+Object.assign(CLASSES.rocket,       { speed: 1.08 });
+Object.assign(CLASSES.rail,         { fireRate: 0.45 });
 const isRammer = t => CLASSES[t.cls].guns.length === 0;   // gunless tanks have to ram things
+// The evolutions you can move to next, and the level they unlock at.
+function nextEvolutions(t) {
+  if (t.cls === 'basic') return { list: EVOLUTIONS, req: EVOLVE_LEVEL };
+  if (EVO3[t.cls]) return { list: EVO3[t.cls], req: EVOLVE2_LEVEL };
+  if (EVO4[t.cls]) return { list: EVO4[t.cls], req: EVOLVE3_LEVEL };
+  return { list: [], req: 0 };
+}
 function evolveOptions(t) {
-  if (t.cls === 'basic') return EVOLUTIONS.filter(k => t.level >= (CLASSES[k].minLevel || EVOLVE_LEVEL));
-  return t.level >= EVOLVE2_LEVEL ? (EVO3[t.cls] || []) : [];
+  const { list, req } = nextEvolutions(t);
+  return t.level >= req ? list : [];
 }
 
 // Gunless (spike) tanks show these names instead of the bullet stats.
@@ -206,18 +277,16 @@ const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpee
 
 // Wall blocks, built from the arena size so the layout scales with the map.
 const WALLS = (() => {
-  const C = ARENA / 2, O = C - 2000, K = 900, L = 300, T = 70;
-  const list = [
-    // central box with a gap in the middle of every side
-    [1500,1500,400,70],[2100,1500,400,70],[1500,2430,400,70],[2100,2430,400,70],
-    [1500,1570,70,330],[1500,2100,70,330],[2430,1570,70,330],[2430,2100,70,330],
-    // small blocks around the box
-    [1000,1950,160,100],[2840,1950,160,100],[1950,1000,100,160],[1950,2840,100,160],
-  ].map(([x, y, w, h]) => {
-    // the middle section is 1.4x wider (wall thickness stays the same)
-    const S = 1.4, sc = v => (v === T ? v : v * S);
-    return [C + (x - 2000) * S, C + (y - 2000) * S, sc(w), sc(h)];
-  });
+  const C = ARENA / 2, K = 900, L = 300, T = 70;
+  const list = [];
+  // central box: a gap in the middle of every side, and the corners overlap so the walls join up
+  const H = 700, g = 140;
+  list.push([C - H, C - H, H - g, T], [C + g, C - H, H - g, T]);            // top
+  list.push([C - H, C + H - T, H - g, T], [C + g, C + H - T, H - g, T]);    // bottom
+  list.push([C - H, C - H, T, H - g], [C - H, C + g, T, H - g]);            // left
+  list.push([C + H - T, C - H, T, H - g], [C + H - T, C + g, T, H - g]);    // right
+  // small blocks around the box
+  list.push([C - 1400, C - 70, 224, 140], [C + 1176, C - 70, 224, 140], [C - 70, C - 1400, 140, 224], [C - 70, C + 1176, 140, 224]);
   // an L-shaped bunker in every corner
   for (const sx of [0, 1]) for (const sy of [0, 1]) {
     list.push([sx ? ARENA - K - L : K, sy ? ARENA - K - T : K, L, T]);
@@ -287,11 +356,14 @@ let player = null;
 let sqTimer = 0, autoFire = false, autoSpin = false;
 const cam = { x: ARENA / 2, y: ARENA / 2, s: 0 };
 const keys = {};
-const mouse = { x: 0, y: 0, down: false };
+const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2, down: false };
 const uiRows = [];
 const evoRows = [];
 let statSlide = 0;
 const adminBtn = { x: 0, y: 0, w: 0, h: 0 };
+const evoBtn = { x: 0, y: 0, w: 0, h: 0 };
+let showEvo = false, prevEvoAvail = false;
+const inRect = r => mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h;
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -319,17 +391,17 @@ function randomFreePos(r, avoid = 0) {
 /* ------------------------------------------------------------------- tanks */
 function recalc(t) {
   const old = t.maxHp, s = t.st;
+  const C = CLASSES[t.cls], sm = C.statMul || {}, eff = k => s[k] * (sm[k] === undefined ? 1 : sm[k]);
   t.r = 25 * Math.pow(1.01, Math.min(t.level, 60) - 1);   // size stops growing at level 60
   t.maxHp = (35 + 2 * (t.level - 1) + 20 * s.maxHp) * CLASSES[t.cls].hpMul;
   if (old > 0) t.hp *= t.maxHp / old;
-  t.reloadTime = 0.6 * Math.pow(0.9, s.reload);
+  t.reloadTime = 0.6 * Math.pow(0.9, eff('reload'));
   t.bulletSpeed = 600 + 85 * 0.75 * s.bSpeed;   // bullet speed stat is 0.75x as strong
-  t.bulletDmg = 7 * (1 + 0.3 * s.bDmg);
+  t.bulletDmg = 7 * (1 + 0.3 * eff('bDmg'));
   t.bulletHp = 2 + 2 * s.bHealth;
   t.bodyDps = 20 * (1 + 0.4 * s.body);
   t.bodyCost = 3 + s.body;
   t.maxSpeed = 300 * (1 + 0.07 * s.speed) * Math.pow(0.992, Math.min(t.level, 60) - 1);
-  const C = CLASSES[t.cls];
   t.cr = t.r * C.cr;
   t.reloadTime /= C.fireRate;
   t.bulletSpeed *= C.bSpeed;
@@ -340,7 +412,7 @@ function recalc(t) {
   t.spread = C.spread;
   t.armorX = 1; t.spinMul = 1;
   if (!C.guns.length) {   // spike tanks: reload = spin speed (hits harder, faster), damage, reach, toughness
-    t.bodyDps *= (1 + 0.1 * s.reload) * (1 + 0.12 * s.bDmg);
+    t.bodyDps *= (1 + 0.1 * s.reload) * (1 + 0.12 * eff('bDmg'));
     t.cr *= 1 + 0.03 * s.bSpeed;
     t.armorX = 1 / (1 + 0.06 * s.bHealth);
     t.spinMul = 1 + 0.2 * s.reload;
@@ -471,7 +543,7 @@ function shoot(t) {
       }
     }
     t.recoils[i] = 1;
-    const kick = 55 * (g.br / 0.42);
+    const kick = 55 * (g.br / 0.42) * g.kick;
     t.vx -= c * kick; t.vy -= sn * kick;
   }
 }
@@ -483,7 +555,7 @@ function stepTank(t, c, dt) {
   t.x += t.vx * dt; t.y += t.vy * dt;
   t.hitT = Math.max(0, t.hitT - dt);
   for (let i = 0; i < t.recoils.length; i++) t.recoils[i] = Math.max(0, t.recoils[i] - dt * 7);
-  if (CLASSES[t.cls].spikes) t.spin += dt * 2.4 * t.spinMul;
+  if (CLASSES[t.cls].spikes) t.spin += dt * 2.4 * t.spinMul * CLASSES[t.cls].spinRate;
   t.reloadT = Math.max(0, t.reloadT - dt);
   t.dmgT += dt;
   if (c.fire && t.reloadT <= 0) { shoot(t); t.reloadT = t.reloadTime * (t.ai ? 1.4 : 1); }
@@ -1039,7 +1111,7 @@ function drawTank(o, alpha, sc) {
     ctx.fillStyle = bf; ctx.strokeStyle = bs;
     for (let i = 0; i < C.spikes; i++) {
       ctx.save(); ctx.rotate(i * 2 * Math.PI / C.spikes);
-      ctx.beginPath(); ctx.moveTo(r * 0.8, -r * C.spikeW); ctx.lineTo(r * C.cr, 0); ctx.lineTo(r * 0.8, r * C.spikeW); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(r * 0.8, -r * C.spikeW); ctx.lineTo(r * C.cr, r * C.sweep); ctx.lineTo(r * 0.8, r * C.spikeW); ctx.closePath();
       ctx.fill(); ctx.stroke();
       ctx.restore();
     }
@@ -1124,11 +1196,10 @@ function drawWorld() {
   // arena edge + wall blocks
   ctx.lineJoin = 'round'; ctx.strokeStyle = WALL_LINE; ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, ARENA, ARENA);
-  ctx.fillStyle = WALL_FILL; ctx.lineWidth = 5;
-  for (const w of WALLS) {
-    if (w.x > cam.x + hw || w.x + w.w < cam.x - hw || w.y > cam.y + hh || w.y + w.h < cam.y - hh) continue;
-    ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeRect(w.x, w.y, w.w, w.h);
-  }
+  // outlines first, fills on top: touching walls merge into one shape with no seams
+  ctx.fillStyle = WALL_FILL; ctx.lineWidth = 10;
+  for (const w of WALLS) ctx.strokeRect(w.x, w.y, w.w, w.h);
+  for (const w of WALLS) ctx.fillRect(w.x, w.y, w.w, w.h);
 
   // squares
   for (const s of squares) {
@@ -1175,6 +1246,14 @@ function drawWorld() {
     else if (f.k === 'square') drawShape({ type: f.type, color: f.color, x: f.x, y: f.y, rot: f.rot, hitT: 0 }, a, 1 + p * 0.5);
     else drawTank({ x: f.x, y: f.y, r: f.r, angle: f.angle, color: f.color, cls: f.cls, spin: f.spin, hitT: 0 }, a, 1 + p * 0.6);
   }
+  ctx.restore();
+}
+
+function lockIcon(x, y, sz, col) {
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = sz * 0.16; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x, y - sz * 0.12, sz * 0.26, Math.PI, 0); ctx.stroke();   // shackle
+  rr(x - sz * 0.36, y - sz * 0.05, sz * 0.72, sz * 0.5, sz * 0.08); ctx.fill();      // body
   ctx.restore();
 }
 
@@ -1265,30 +1344,38 @@ function drawHUD(dt) {
   text(label, cx, xbY + xbH / 2 + 1, 13.5 * u);
   bar(cx - hbW / 2, hbY, hbW, hbH, t.hp / t.maxHp, HEAL_COLOR, 2.5 * u);
 
-  // admin / test button: gives you one level
-  adminBtn.x = 16 * u; adminBtn.y = 10 * u; adminBtn.w = 140 * u; adminBtn.h = 28 * u;
-  const overAdmin = mouse.x >= adminBtn.x && mouse.x <= adminBtn.x + adminBtn.w && mouse.y >= adminBtn.y && mouse.y <= adminBtn.y + adminBtn.h;
-  rr(adminBtn.x, adminBtn.y, adminBtn.w, adminBtn.h, 8 * u);
-  ctx.fillStyle = overAdmin ? '#5c636c' : 'rgba(61,66,72,0.88)'; ctx.fill();
-  ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
-  text('Admin: +1 Lvl', adminBtn.x + adminBtn.w / 2, adminBtn.y + adminBtn.h / 2 + 1, 13 * u);
+  // Evolutions button (top left) and the admin / test button (bottom right, left of the minimap)
+  evoBtn.x = 16 * u; evoBtn.y = 10 * u; evoBtn.w = 140 * u; evoBtn.h = 28 * u;
+  adminBtn.w = 140 * u; adminBtn.h = 28 * u; adminBtn.x = mx0 - 12 * u - adminBtn.w; adminBtn.y = my0 + ms - adminBtn.h;
+  for (const [b, label] of [[evoBtn, 'Evolutions  [Q]'], [adminBtn, 'Admin: +1 Lvl']]) {
+    rr(b.x, b.y, b.w, b.h, 8 * u);
+    ctx.fillStyle = inRect(b) ? '#5c636c' : 'rgba(61,66,72,0.88)'; ctx.fill();
+    ctx.lineWidth = 2 * u; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
+    text(label, b.x + b.w / 2, b.y + b.h / 2 + 1, 13 * u);
+  }
 
-  // evolution picker (top left), light cards so the spikes show up
+  // evolution picker (top left): shows your NEXT evolutions, locked until you reach the level
   evoRows.length = 0;
-  const opts = evolveOptions(t);
-  if (opts.length) {
+  const availNow = evolveOptions(t).length > 0;
+  if (availNow && !prevEvoAvail) showEvo = true;      // pops open when a new evolution unlocks
+  prevEvoAvail = availNow;
+  if (showEvo) {
+    const { list, req } = nextEvolutions(t);
     const ex = 16 * u, cw = 270 * u, ch = 54 * u, eg = 6 * u;
     let ey = 80 * u;
-    text('Choose an evolution', ex + 4 * u, 62 * u, 17 * u, 'left', '#ffe66d');
-    opts.forEach(k => {
-      const hover = mouse.x >= ex && mouse.x <= ex + cw && mouse.y >= ey && mouse.y <= ey + ch;
-      const bg = hover ? '#f7f9fb' : '#e1e5ea';
-      evoRows.push({ x: ex, y: ey, w: cw, h: ch, cls: k });
+    text(availNow ? 'Choose an evolution' : 'Next evolutions', ex + 4 * u, 62 * u, 17 * u, 'left', '#ffe66d');
+    if (!list.length) text('No further evolutions yet', ex + 4 * u, ey + 8 * u, 13 * u, 'left');
+    list.forEach(k => {
+      const avail = evolveOptions(t).includes(k), locked = !avail;
+      const hover = avail && mouse.x >= ex && mouse.x <= ex + cw && mouse.y >= ey && mouse.y <= ey + ch;
+      const bg = locked ? '#c9cdd3' : (hover ? '#f7f9fb' : '#e1e5ea');
+      evoRows.push({ x: ex, y: ey, w: cw, h: ch, cls: k, avail });
       rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = bg; ctx.fill();
-      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? '#2b2f34' : '#9aa1aa'; ctx.stroke();
-      drawTank({ x: ex + 28 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: t.color, cls: k, spin: 0.3, hitT: 0, icon: true }, 1, 1);
-      text(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, 'left', '#2b2f34', bg);
-      text(CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, 'left', '#4a5058', bg);
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? '#2b2f34' : (avail ? '#2f8cff' : '#a7adb5'); ctx.stroke();
+      drawTank({ x: ex + 28 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: locked ? '#9aa1aa' : t.color, cls: k, spin: 0.3, hitT: 0, icon: true }, locked ? 0.7 : 1, 1);
+      text(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, 'left', locked ? '#6b727b' : '#2b2f34', bg);
+      text(locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, 'left', locked ? '#7b828b' : '#4a5058', bg);
+      if (locked) lockIcon(ex + cw - 18 * u, ey + ch / 2, 17 * u, '#6b727b');
       ey += ch + eg;
     });
   }
@@ -1319,10 +1406,13 @@ function render(dt) {
   // white ring instead of the system cursor
   const playing = player && player.alive;
   canvas.style.cursor = playing ? 'none' : 'default';
-  if (playing && !autoSpin) {
+  if (playing) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
     ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 11 * ui, 0, Math.PI * 2);
     ctx.lineWidth = 5 * ui; ctx.strokeStyle = 'rgba(43,47,52,0.28)'; ctx.stroke();
     ctx.lineWidth = 2.5 * ui; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -1340,13 +1430,14 @@ function startPlay() {
   player = makeTank(nm, PLAYER_COLOR, false);
   tanks.push(player);
   cam.x = player.x; cam.y = player.y;
-  autoFire = false; autoSpin = false;
+  autoFire = false; autoSpin = false; showEvo = false; prevEvoAvail = false;
   menuEl.style.display = 'none';
   deadEl.style.display = 'none';
   nameEl.blur();
 }
 
 function showDeath(by) {
+  showEvo = false;
   document.getElementById('deadMsg').textContent = `You were destroyed by ${by}`;
   document.getElementById('deadStats').textContent = `Level ${player.level}  -  Kills ${player.kills}`;
   deadEl.style.display = 'flex';
@@ -1371,22 +1462,26 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyE') autoFire = !autoFire;
   if (e.code === 'KeyR') autoSpin = !autoSpin;
+  if (e.code === 'KeyQ' && player && player.alive) showEvo = !showEvo;
+  if (e.code === 'Escape') showEvo = false;
   if (player && player.alive && /^Digit[1-8]$/.test(e.code)) upgrade(player, +e.code.slice(5) - 1);
 });
 window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 
-canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (player && player.alive && mouse.x >= adminBtn.x && mouse.x <= adminBtn.x + adminBtn.w && mouse.y >= adminBtn.y && mouse.y <= adminBtn.y + adminBtn.h) {
-    if (player.level < MAX_LEVEL) addXp(player, costFor(player.level) - player.xp);   // +1 level
-    return;
-  }
-  if (player && player.alive && evolveOptions(player).length) {
-    for (const r of evoRows) {
-      if (mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y && mouse.y <= r.y + r.h) { evolve(player, r.cls); return; }
+  if (player && player.alive) {
+    if (inRect(evoBtn)) { showEvo = !showEvo; return; }
+    if (inRect(adminBtn)) {
+      if (player.level < MAX_LEVEL) addXp(player, costFor(player.level) - player.xp);   // +1 level
+      return;
+    }
+    if (showEvo) {
+      const hit = evoRows.find(r => r.avail && inRect(r));
+      if (hit) { evolve(player, hit.cls); showEvo = false; return; }
     }
   }
   if (player && player.alive && player.points > 0) {
