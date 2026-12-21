@@ -129,7 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <p class="ver" id="ver">version 3.9</p>
+    <p class="ver" id="ver">version 4.0</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -472,6 +472,14 @@ const CLASSES = {
   booster:  CL({ name: 'Plougher', speed: 1.15, body: 1.2, hpMul: 1.3, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.5,
                   blurb: 'Plough armour shoves things aside, rear boosters',
                   guns: boosters(0.75, 0.3) }),
+  // ---- level 75: Bullet (plough front, shotgun rear) and Landmine (big spiked ambusher)
+  bullet:   CL({ name: 'Bullet', speed: 1.3, body: 1.7, hpMul: 1.75, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.5, fireRate: 1.5, decay: 1.6, spread: 0.2,
+                  blurb: 'Plough front, a weak shotgun out the back that flings you forward',
+                  guns: [G({ ang: Math.PI, off: -0.62, w0: 0.26, w1: 0.26, len: 1.2, br: 0.11, dmg: 0.1, kick: 1.9 }), G({ ang: Math.PI, off: 0.62, w0: 0.26, w1: 0.26, len: 1.2, br: 0.11, dmg: 0.1, kick: 1.9 }),
+                         G({ ang: Math.PI, off: -0.32, w0: 0.3, w1: 0.3, len: 1.35, br: 0.12, dmg: 0.1, kick: 1.9 }), G({ ang: Math.PI, off: 0.32, w0: 0.3, w1: 0.3, len: 1.35, br: 0.12, dmg: 0.1, kick: 1.9 }),
+                         G({ ang: Math.PI, w0: 0.34, w1: 0.34, len: 1.5, br: 0.13, dmg: 0.1, kick: 1.9 })] }),
+  landmine: CL({ name: 'Landmine', size: 1.35, body: 1.8, speed: 1.0, cr: 1.3, hpMul: 1.5, spikes: 10, spikeW: 0.24, mine: true,
+                  blurb: 'Stay still for 13s to vanish. Touch it and it hits HARD. Move and it blasts off' }),
 };
 // Balance tuning from duel testing: level-25 evolutions at equal level and stats.
 Object.assign(CLASSES.mist,     { fireRate: 0.95 });
@@ -493,7 +501,7 @@ Object.assign(CLASSES.triStar,  { statMul: { bDmg: 0.85 } });
 Object.assign(CLASSES.sprint,   { statMul: { reload: 0.85 } });
 Object.assign(CLASSES.caltrop,  { statMul: { reload: 0.7, bSpeed: 0 } });
 Object.assign(CLASSES.hybrid,   { statMul: { bDmg: 0.85 } });
-for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 }, bodyIn: 0.5 });
+for (const k of ['shredder', 'deca', 'buzzsaw', 'urchin', 'shuriken', 'landmine']) Object.assign(CLASSES[k], { statMul: { bDmg: 0.85 }, bodyIn: 0.5 });
 Object.assign(CLASSES.shredder, { armor: 0.8 });   // Spike Damage
 const EVOLUTIONS = ['double', 'machine', 'scout', 'shredder', 'flank', 'flame'];   // flame unlocks at 25 (minLevel)
 const EVO3 = {
@@ -519,9 +527,9 @@ const EVO4 = {
   auto:     ['autoGunner', 'automaton', 'factory'],
 };
 const EVO5 = {
-  penta: ['grape'], quad: ['octo'], triTwin: ['octo'], shotgun: ['scattershot'], spammer: ['minigun'], rail: ['railDouble'], mammoth: ['monster'],
+  penta: ['grape'], quad: ['octo'], triTwin: ['octo', 'firework'], shotgun: ['scattershot', 'monster'], spammer: ['minigun'], rail: ['railDouble'], mammoth: ['monster'],
   doubleFlame: ['pyro'], autoGunner: ['robot'], automaton: ['robot'],
-  doubleSpiker: ['quadSpiker'], caltrops: ['quadSpiker'], factory: ['industrialist'], rocket: ['firework'], shuriken: ['jigsaw'],
+  doubleSpiker: ['quadSpiker'], caltrops: ['quadSpiker'], factory: ['industrialist'], rocket: ['firework'], urchin: ['jigsaw'], shuriken: ['jigsaw', 'landmine'], booster: ['bullet'],
 };
 Object.assign(CLASSES.grape,       { statMul: { reload: 0.5 } });
 Object.assign(CLASSES.octo,        { statMul: { reload: 0.55 } });
@@ -894,9 +902,20 @@ function railFire(t, gi0) {
   t.vx -= c * 150; t.vy -= sn * 150; t.recoils[gi] = 1;
 }
 
+const bodyD = t => t.bodyDps * (t.stealth ? 7 : 1);
 function stepTank(t, c, dt) {
   const k = 1 - Math.exp(-5 * dt);
-  const sf = t.rg && t.rg.t > 0 ? 0.35 : 1;   // charging a rail shot slows you right down
+  const Cm = CLASSES[t.cls];
+  if (Cm.mine) {   // Landmine: 13s motionless and unhurt = cloaked; moving again blasts you off
+    if (t.dmgT < 0.05) { t.stillT = 0; t.stealth = false; }
+    const moving = Math.hypot(c.mx, c.my) > 0.1;
+    if (moving) {
+      if (t.stealth) { t.dashT = 0.9; t.vx += c.mx * t.maxSpeed * 2.6; t.vy += c.my * t.maxSpeed * 2.6; }
+      t.stillT = 0; t.stealth = false;
+    } else if (Math.hypot(t.vx, t.vy) < 45) { t.stillT = (t.stillT || 0) + dt; if (t.stillT >= 13) t.stealth = true; }
+    t.dashT = Math.max(0, (t.dashT || 0) - dt);
+  } else if (t.stealth || t.dashT) { t.stealth = false; t.dashT = 0; t.stillT = 0; }
+  const sf = (t.rg && t.rg.t > 0 ? 0.35 : 1) * (t.dashT > 0 ? 2.6 : 1);   // charging a rail shot slows you right down
   t.vx += (c.mx * t.maxSpeed * sf - t.vx) * k;
   t.vy += (c.my * t.maxSpeed * sf - t.vy) * k;
   t.x += t.vx * dt; t.y += t.vy * dt;
@@ -1049,7 +1068,7 @@ function botThink(t) {
   const base = ai.persona === 'camper' ? 550 : 500;
   let best = null, bs = 1e9;
   for (const o of tanks) {
-    if (o === t || !o.alive) continue;
+    if (o === t || !o.alive || o.stealth) continue;
     const d = Math.hypot(o.x - t.x, o.y - t.y);
     const scary = Math.max(0, o.level - t.level - P.fleeLvl);
     const range = Math.min(base + 150, base + scary * 25);
@@ -1129,7 +1148,7 @@ function botControl(t, dt) {
 
   o = ai.target;
   let mx = 0, my = 0, tx = null, ty = null, maxRange = 0, dist = 1e9, goal = 240;
-  const valid = o && !o.dead && o.alive !== false;
+  const valid = o && !o.dead && o.alive !== false && !o.stealth;
   ai.losT -= dt;
   if (ai.losT <= 0) {            // don't shoot through walls
     ai.losT = 0.12;
@@ -1369,7 +1388,7 @@ function stepTurrets(t, C, dt) {
   t.turTT = (t.turTT || 0) - dt;
   if (t.turTT <= 0) {
     t.turTT = 0.2; let best = null, bd = 1e12;
-    for (const o of tanks) { if (!o.alive || o === t) continue; const q = (o.x - t.x) ** 2 + (o.y - t.y) ** 2; if (q < 720 * 720 && q < bd) { bd = q; best = o; } }
+    for (const o of tanks) { if (!o.alive || o === t || o.stealth) continue; const q = (o.x - t.x) ** 2 + (o.y - t.y) ** 2; if (q < 720 * 720 && q < bd) { bd = q; best = o; } }
     t.turTank = best;
   }
   const tank = t.turTank && t.turTank.alive ? t.turTank : null;
@@ -1412,31 +1431,32 @@ function stepDrones(dt) {
     const o = d.owner;
     d.life -= dt; d.hitT = Math.max(0, d.hitT - dt);
     if (d.life <= 0 || !o.alive || !CLASSES[o.cls].drones) { d.dead = true; fx.push({ k: 'tank', x: d.x, y: d.y, r: d.r, angle: d.angle, color: d.color, cls: 'drone', spin: 0, t: 0, dur: 0.3 }); continue; }
-    const ax = o.aimX !== undefined ? o.aimX : o.x, ay = o.aimY !== undefined ? o.aimY : o.y;
+    let hx = o.aimX !== undefined ? o.aimX : o.x, hy = o.aimY !== undefined ? o.aimY : o.y;   // they hover round the cursor
+    { const hd = Math.hypot(hx - o.x, hy - o.y); if (hd > 1100) { hx = o.x + (hx - o.x) / hd * 1100; hy = o.y + (hy - o.y) / hd * 1100; } }
     d.tt -= dt;
     if (d.tt <= 0) {
       // only things close to the owner; weaker ones near the owner count as closer
       d.tt = 0.25; let best = null, bd = 1e12;
       for (const t of tanks) {
-        if (!t.alive || t === o) continue;
-        const q = Math.hypot(t.x - o.x, t.y - o.y), atk = o.thr && (o.thr.get(t) || 0) > simT;   // attackers are hunted from further out
+        if (!t.alive || t === o || t.stealth) continue;
+        const q = Math.hypot(t.x - hx, t.y - hy), atk = o.thr && (o.thr.get(t) || 0) > simT;   // attackers are hunted from further out
         const sc = q * (0.5 + t.hp / t.maxHp) * (atk ? 0.1 : 1);
         if ((q < 480 || (atk && q < 900)) && sc < bd) { bd = sc; best = t; }
       }
       if (!best) {   // bits: each drone keeps its own random one, so they don't swarm a single shape
-        const keep = d.tgt && d.tgt.type && !d.tgt.dead && Math.hypot(d.tgt.x - o.x, d.tgt.y - o.y) < 420;
+        const keep = d.tgt && d.tgt.type && !d.tgt.dead && Math.hypot(d.tgt.x - hx, d.tgt.y - hy) < 420;
         if (keep) best = d.tgt;
-        else { const near = squares.filter(s => !s.dead && Math.hypot(s.x - o.x, s.y - o.y) < 380); if (near.length) best = near[(Math.random() * near.length) | 0]; }
+        else { const near = squares.filter(s => !s.dead && Math.hypot(s.x - hx, s.y - hy) < 380); if (near.length) best = near[(Math.random() * near.length) | 0]; }
       }
       d.tgt = best;
     }
     let tx, ty, chase = false;
-    if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - o.x, d.tgt.y - o.y) < (o.thr && (o.thr.get(d.tgt) || 0) > simT ? 950 : 560)) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
+    if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - hx, d.tgt.y - hy) < (o.thr && (o.thr.get(d.tgt) || 0) > simT ? 950 : 560)) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
     else {
       let n = 0, idx = 0;
       for (const e of drones) if (e.owner === o && !e.dead) { if (e === d) idx = n; n++; }
-      const ang = simT * 0.9 + idx * Math.PI * 2 / n, R = 2 * (o.r + 55);   // circles the middle of the tank, not its cannon
-      tx = o.x + Math.cos(ang) * R; ty = o.y + Math.sin(ang) * R;
+      const ang = simT * 0.9 + idx * Math.PI * 2 / n, R = 130;   // circle the cursor
+      tx = hx + Math.cos(ang) * R; ty = hy + Math.sin(ang) * R;
     }
     const gx = tx, gy = ty;   // the real destination (the path may steer round a wall first)
     if (!clearLine(d.x, d.y, tx, ty, d.r + 10)) {
@@ -1475,7 +1495,7 @@ function droneHits(dt) {
       if (!t.alive || t === d.owner) continue;
       const rr = d.r + t.r * 0.95;
       if ((d.x - t.x) ** 2 + (d.y - t.y) ** 2 < rr * rr) {
-        d.hp -= t.bodyDps * 0.6 * dt * (CLASSES[t.cls].spikes ? 1 : 0.5); d.hitT = 0.1; noteAttack(d.owner, t);
+        d.hp -= bodyD(t) * 0.6 * dt * (CLASSES[t.cls].spikes ? 1 : 0.5); d.hitT = 0.1; noteAttack(d.owner, t);
         const dx = d.x - t.x, dy = d.y - t.y, l = Math.hypot(dx, dy) || 1; d.vx += dx / l * 40; d.vy += dy / l * 40;
         if (d.hp <= 0) { d.dead = true; break; }
       }
@@ -1632,7 +1652,7 @@ function tick(dt) {
       const rr = t.r * 0.9 + p.r;
       if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < rr * rr) {
         hurtTank(t, p.dmg * 1.2 * dt, p.owner, null);
-        p.hp -= t.bodyDps * 0.5 * dt; p.hitT = 0.1;
+        p.hp -= bodyD(t) * 0.5 * dt; p.hitT = 0.1;
         if (p.hp <= 0) p.dead = true;
         if (!t.alive) break;
       }
@@ -1667,7 +1687,7 @@ function tick(dt) {
       s.x += nx * ov * sh; s.y += ny * ov * sh;
       t.x -= nx * ov * (1 - sh); t.y -= ny * ov * (1 - sh);
       s.vx += nx * ov * 6 * sh; s.vy += ny * ov * 6 * sh;
-      s.hp -= t.bodyDps * dt; s.hitT = 0.1;
+      s.hp -= bodyD(t) * dt; s.hitT = 0.1;
       hurtTank(t, s.dps * dt * CLASSES[t.cls].bodyIn, null, SHAPE_NAME[s.type]);
       if (s.hp <= 0) killSquare(s, t);
       if (!t.alive) break;
@@ -1689,7 +1709,7 @@ function tick(dt) {
       b.x += nx * ov * 0.5; b.y += ny * ov * 0.5;
       a.vx -= nx * ov * 5; a.vy -= ny * ov * 5;
       b.vx += nx * ov * 5; b.vy += ny * ov * 5;
-      const da = b.bodyDps * dt * CLASSES[a.cls].bodyIn, db = a.bodyDps * dt * CLASSES[b.cls].bodyIn;
+      const da = bodyD(b) * dt * CLASSES[a.cls].bodyIn, db = bodyD(a) * dt * CLASSES[b.cls].bodyIn;
       hurtTank(a, da, b, null);
       hurtTank(b, db, a, null);
     }
@@ -2048,11 +2068,11 @@ function drawWorld() {
   }
 
   // tanks
-  for (const t of tanks) if (t.alive) { t.rgp = t.rg && t.rg.t > 0 ? 1 - t.rg.t / t.rg.n : 0; t.rgi = t.rg ? t.rg.gi : 0; drawTank(t, 1, 1); }
+  for (const t of tanks) if (t.alive) { t.rgp = t.rg && t.rg.t > 0 ? 1 - t.rg.t / t.rg.n : 0; t.rgi = t.rg ? t.rg.gi : 0; if (t.stealth && t !== player) continue; drawTank(t, t.stealth ? 0.2 : 1, 1); }
   for (const d of drones) if (d.hp < d.maxHp) bar(d.x - d.r, d.y + d.r + 8, d.r * 2, 5, Math.max(0, d.hp / d.maxHp), HEAL_COLOR, 1.2);
   for (const d of drones) drawTank({ x: d.x, y: d.y, r: d.r, angle: d.angle, color: d.color, cls: 'drone', hitT: d.hitT, recoils: [d.rc || 0] }, Math.min(1, d.life / 0.5), 1);
   for (const t of tanks) {
-    if (!t.alive) continue;
+    if (!t.alive || (t.stealth && t !== player)) continue;
     const fs = t.r * 0.5 + 7;
     if (t.ai) {
       text(t.name, t.x, t.y - t.r - 32, fs);
@@ -2171,6 +2191,11 @@ function drawHUD(dt) {
   bar(cx - xbW / 2, xbY, xbW, xbH, t.level >= MAX_LEVEL ? 1 : t.xp / cost, '#ffe66d', 3 * u);
   text(label, cx, xbY + xbH / 2 + 1, 13.5 * u);
   bar(cx - hbW / 2, hbY, hbW, hbH, t.hp / t.maxHp, HEAL_COLOR, 2.5 * u);
+  if (CLASSES[t.cls].mine) {   // cloak meter
+    const fw = 220 * u, fy = xbY - 62 * u;
+    bar(cx - fw / 2, fy, fw, 13 * u, t.stealth ? 1 : Math.min(1, (t.stillT || 0) / 13), t.stealth ? '#7e57c2' : '#9aa1aa', 2 * u);
+    text(t.stealth ? 'Hidden' : 'Cloak', cx, fy + 6.5 * u, 10.5 * u);
+  }
   if (CLASSES[t.cls].flame && t.fuel !== undefined) {   // fuel meter
     const fw = 220 * u, fy = xbY - 62 * u;
     bar(cx - fw / 2, fy, fw, 13 * u, t.fuel / 100, t.fuelLock ? '#d6453d' : '#ff8a3d', 2 * u);
