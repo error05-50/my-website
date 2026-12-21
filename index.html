@@ -129,7 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <p class="ver" id="ver">version 3.6</p>
+    <p class="ver" id="ver">version 3.7</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -530,6 +530,7 @@ Object.assign(CLASSES.minigun,     { statMul: { reload: 0.8 } });
 Object.assign(CLASSES.railDouble,  { statMul: { reload: 0.25, bSpeed: 0.3, bDmg: 1.5 } });
 Object.assign(CLASSES.monster,     { statMul: { bSpeed: 0.3, reload: 0.8 } });
 Object.assign(CLASSES.quadSpiker,  { statMul: { reload: 0.7, bSpeed: 0 } });
+for (const k of ['flame', 'doubleFlame', 'pyro']) Object.assign(CLASSES[k], { statMul: { bSpeed: 0.7 } });
 Object.assign(CLASSES.industrialist, { statMul: { reload: 0.6, bDmg: 0.4 } });
 // Level-50 balance tuning (duel tests at equal level and stats).
 Object.assign(CLASSES.penta,        { groups: null, dmg: 0.55, fireRate: 1.0, statMul: { reload: 0.8 } });
@@ -1308,13 +1309,13 @@ function stepFlameTank(t, c, dt, Cc) {
         const g = Cc.guns[i], a = t.angle + g.ang + rand(-0.1, 0.1), c0 = Math.cos(t.angle + g.ang), s0 = Math.sin(t.angle + g.ang);
         const px = t.x + c0 * t.r * g.len - s0 * t.r * g.off, py = t.y + s0 * t.r * g.len + c0 * t.r * g.off, sp = t.bulletSpeed * F.speed * rand(0.85, 1.1);
         flames.push({ x: px, y: py, vx: Math.cos(a) * sp + t.vx * 0.4, vy: Math.sin(a) * sp + t.vy * 0.4, r: t.r * g.br * 0.9, r1: t.r * g.br * F.grow,
-          life: F.life * rand(0.85, 1.1), maxLife: F.life, owner: t, dmg: t.bulletDmg * 0.17 * Cc.dmg, burn: t.bulletDmg * 0.9 * Cc.dmg, hit: new Set(), dead: false });
+          life: F.life * rand(0.85, 1.1), maxLife: F.life, seed: Math.random(), owner: t, dmg: t.bulletDmg * 0.17 * Cc.dmg, burn: t.bulletDmg * 0.9 * Cc.dmg, hit: new Set(), dead: false });
         t.recoils[i] = 0.6;
       }
     }
   } else {
     t.fuelDelay -= dt;
-    if (t.fuelDelay <= 0) t.fuel = Math.min(100, t.fuel + F.regen * (1 + 0.03 * t.st.reload) * dt);
+    if (t.fuelDelay <= 0) t.fuel = Math.min(100, t.fuel + F.regen * (0.3 + 2.0 * (t.fuel / 100) ** 2) * (1 + 0.03 * t.st.reload) * dt);
   }
   if (t.fuel <= 0) t.fuelLock = true;
   if (t.fuelLock && t.fuel >= 45) t.fuelLock = false;
@@ -1338,7 +1339,7 @@ function stepFlames(dt) {
     for (const o of tanks) {
       if (!o.alive || o === f.owner || f.hit.has(o)) continue;
       const rr = f.cr + o.r * 0.9;
-      if ((f.x - o.x) ** 2 + (f.y - o.y) ** 2 < rr * rr) { f.hit.add(o); ignite(o, f.owner, f.burn); hurtTank(o, f.dmg * CLASSES[o.cls].armor * o.armorX, f.owner, null); }
+      if ((f.x - o.x) ** 2 + (f.y - o.y) ** 2 < rr * rr) { f.hit.add(o); ignite(o, f.owner, f.burn * 1.5); hurtTank(o, f.dmg * 2 * CLASSES[o.cls].armor * o.armorX, f.owner, null); }
     }
     for (const d of drones) {
       if (d.dead || d.owner === f.owner || f.hit.has(d)) continue;
@@ -2004,22 +2005,43 @@ function drawWorld() {
     drawBullet(b.x, b.y, b.r, b.color, a, 1 + (1 - a) * 0.35);
   }
 
-  // flames and burning things
+  // flames and burning things: smoke underneath, then additive glowing fire and embers
   for (const f of flames) {
-    const p = 1 - f.life / f.maxLife, a = Math.max(0, 1 - p);
-    ctx.save(); ctx.globalAlpha = a * 0.85;
-    ctx.fillStyle = p < 0.25 ? '#fff0a0' : p < 0.55 ? '#ffb02e' : p < 0.8 ? '#ff5a1f' : '#9c2a12';
-    ctx.beginPath(); ctx.arc(f.x, f.y, f.cr, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const p = 1 - f.life / f.maxLife;
+    if (p < 0.55) continue;
+    const q = (p - 0.55) / 0.45;
+    ctx.save(); ctx.globalAlpha = 0.16 * (1 - q); ctx.fillStyle = "#2b2623";
+    ctx.beginPath(); ctx.arc(f.x + Math.sin(f.seed * 40) * 6 * q, f.y - 10 * q, f.cr * (0.7 + 0.5 * q), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  ctx.save();
+  for (const f of flames) {
+    const p = 1 - f.life / f.maxLife, a = Math.max(0, 1 - p), r = f.cr * (1 + 0.14 * Math.sin(simT * 28 + f.seed * 50));
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+    g.addColorStop(0, `rgba(255,236,140,${(0.95 * a).toFixed(3)})`);
+    g.addColorStop(0.35, `rgba(255,150,30,${(0.9 * a).toFixed(3)})`);
+    g.addColorStop(0.75, `rgba(235,60,15,${(0.6 * a).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(180,30,10,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.fill();
+    if (f.seed > 0.6 && p > 0.15) {   // a few embers drifting off
+      const e = (p - 0.15) * 1.2;
+      ctx.fillStyle = `rgba(255,200,90,${(a * 0.9).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(f.x + Math.cos(f.seed * 90) * f.cr * (0.6 + e), f.y + Math.sin(f.seed * 90) * f.cr * 0.6 - e * 22, 1.6 + f.seed * 1.4, 0, Math.PI * 2); ctx.fill();
+    }
   }
   for (const e of [...squares, ...tanks]) {
     if (!e.burn || e.dead || e.alive === false) continue;
-    const rr = e.r || 20;
-    for (let k = 0; k < 4; k++) {
-      const ph = simT * 7 + k * 1.7 + (e.x + e.y) * 0.01, fl = 0.5 + 0.5 * Math.sin(ph * 1.7);
-      ctx.save(); ctx.globalAlpha = 0.55 + 0.3 * fl; ctx.fillStyle = k % 2 ? '#ffb02e' : '#ff5a1f';
-      ctx.beginPath(); ctx.arc(e.x + Math.cos(k * 1.57 + ph * 0.3) * rr * 0.55, e.y + Math.sin(k * 1.57 + ph * 0.3) * rr * 0.55 - fl * rr * 0.2, rr * (0.18 + 0.1 * fl), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    const rr = e.r || 20, sd = (e.x * 0.013 + e.y * 0.007) % 1;
+    for (let k = 0; k < 7; k++) {   // tongues of fire rising off the body
+      const ph = (simT * (1.5 + (k % 3) * 0.3) + k / 7 + sd) % 1, sz = rr * 0.42 * (1 - ph * 0.8);
+      const fx0 = e.x + Math.sin(k * 2.4 + sd * 9) * rr * 0.75 + Math.sin(simT * 9 + k) * 3, fy0 = e.y + rr * 0.35 - ph * rr * 1.25;
+      const g = ctx.createRadialGradient(fx0, fy0, 0, fx0, fy0, sz);
+      g.addColorStop(0, `rgba(255,225,110,${(0.95 * (1 - ph)).toFixed(3)})`);
+      g.addColorStop(0.5, `rgba(255,110,25,${(0.8 * (1 - ph)).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(200,40,10,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx0, fy0, sz, 0, Math.PI * 2); ctx.fill();
     }
   }
+  ctx.restore();
 
   // rail beams: the aiming line while charging, then the flash
   for (const t of tanks) {
@@ -2171,7 +2193,7 @@ function drawHUD(dt) {
   if (CLASSES[t.cls].flame && t.fuel !== undefined) {   // fuel meter
     const fw = 220 * u, fy = xbY - 62 * u;
     bar(cx - fw / 2, fy, fw, 13 * u, t.fuel / 100, t.fuelLock ? '#d6453d' : '#ff8a3d', 2 * u);
-    text(t.fuelLock ? 'Fuel: refilling' : 'Fuel', cx, fy + 6.5 * u, 10.5 * u);
+    text('Fuel', cx, fy + 6.5 * u, 10.5 * u);
   }
 
   // Evolutions button (top left) and the admin / test button (bottom right, left of the minimap)
