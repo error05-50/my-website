@@ -26,7 +26,7 @@
     margin: -14px 0 18px; font-size: clamp(40px, 9vw, 84px); font-weight: 700; letter-spacing: 1px;
     color: #fff; -webkit-text-stroke: 10px #3b4047; paint-order: stroke fill;
   }
-  .ver { margin: -10px 0 22px; font-size: 13px; font-weight: 700; letter-spacing: 1px; color: #fff; -webkit-text-stroke: 4px #3b4047; paint-order: stroke fill; opacity: 0.9; }
+  .ver { margin: -8px 0 22px; font-size: 19px; font-weight: 700; letter-spacing: 1px; color: #fff; -webkit-text-stroke: 5px #3b4047; paint-order: stroke fill; opacity: 0.9; }
   h2 {
     margin: 0 0 8px; font-size: clamp(30px, 6vw, 52px); font-weight: 700;
     color: #fff; -webkit-text-stroke: 8px #3b4047; paint-order: stroke fill;
@@ -1853,7 +1853,7 @@ function drawHUD(dt) {
   prevEvoAvail = availNow;
   if (showEvo) {
     const { list, req } = nextEvolutions(t);
-    const ex = 16 * u, cw = 270 * u, ch = 54 * u, eg = 6 * u;
+    const ex = 16 * u, cw = 270 * u, ch = 70 * u, eg = 6 * u;
     let ey = 80 * u;
     text(availNow ? 'Choose an evolution' : 'Next evolutions', ex + 4 * u, 62 * u, 17 * u, 'left', '#ffe66d');
     if (!list.length) text('No further evolutions yet', ex + 4 * u, ey + 8 * u, 13 * u, 'left');
@@ -1866,8 +1866,21 @@ function drawHUD(dt) {
       rr(ex, ey, cw, ch, 10 * u); ctx.fillStyle = bg; ctx.fill();
       ctx.lineWidth = 3 * u; ctx.strokeStyle = hover ? (dk ? '#1b1f24' : '#2b2f34') : (avail ? '#2f8cff' : (dk ? '#7a818b' : '#a7adb5')); ctx.stroke();
       drawTank({ x: ex + 28 * u, y: ey + ch / 2, r: 12 * u, angle: 0, color: locked ? '#9aa1aa' : t.color, cls: k, spin: 0.3, hitT: 0, icon: true }, locked ? 0.7 : 1, 1);
-      fitText(CLASSES[k].name, ex + 80 * u, ey + 19 * u, 15 * u, cw - 92 * u, 'left', locked ? (dk ? '#3d434b' : '#6b727b') : (dk ? '#1b1f24' : '#2b2f34'), bg);
-      fitText(locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, ex + 80 * u, ey + 39 * u, 10.5 * u, cw - 92 * u, 'left', locked ? (dk ? '#3d434b' : '#7b828b') : (dk ? '#2c3239' : '#4a5058'), bg);
+      text(CLASSES[k].name, ex + 80 * u, ey + 17 * u, 15 * u, 'left', locked ? (dk ? '#3d434b' : '#6b727b') : (dk ? '#1b1f24' : '#2b2f34'), bg);
+      {   // description wraps onto up to 4 lines, with smaller text if it needs the room
+        const str = locked ? `Locked - Lvl ${req}` : CLASSES[k].blurb, maxW = cw - 80 * u - (locked ? 40 : 14) * u;
+        let fs = 10.5 * u, lines;
+        const wrap = () => {
+          ctx.font = `700 ${fs}px Ubuntu, "Segoe UI", Arial, sans-serif`;
+          const out = []; let cur = '';
+          for (const w of str.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t; }
+          out.push(cur); return out;
+        };
+        lines = wrap();
+        while ((lines.length > 3 || (fs < 10.5 * u && lines.length > 4)) && fs > 8 * u) { fs -= 0.5 * u; lines = wrap(); }
+        const col = locked ? (dk ? '#3d434b' : '#7b828b') : (dk ? '#2c3239' : '#4a5058');
+        lines.forEach((ln, i) => text(ln, ex + 80 * u, ey + 35 * u + i * fs * 1.2, fs, 'left', col, bg));
+      }
       if (locked) lockIcon(ex + cw - 18 * u, ey + ch / 2, 17 * u, dk ? '#4a5058' : '#6b727b');
       ey += ch + eg;
     });
@@ -2349,7 +2362,7 @@ canvas.addEventListener('mousedown', e => {
     if (canAdmin() && inRect(adminBtn)) { showScreen('admin'); return; }
     if (showEvo) {
       const hit = evoRows.find(r => r.avail && inRect(r));
-      if (hit) { evolve(player, hit.cls); showEvo = false; return; }
+      if (hit) { evolve(player, hit.cls); showEvo = false; prevEvoAvail = false; return; }   // reopens at once if another evolution is already unlocked
     }
   }
   if (player && player.alive && player.points > 0) {
