@@ -129,7 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <p class="ver" id="ver">version 4.1</p>
+    <p class="ver" id="ver">version 4.2</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -1236,12 +1236,10 @@ function playerControl(t) {
   let my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   const l = Math.hypot(mx, my);
   if (l > 0) { mx /= l; my /= l; }
+  const wx = (mouse.x - W / 2) / cam.s + cam.x, wy = (mouse.y - H / 2) / cam.s + cam.y;
+  t.aimX = wx; t.aimY = wy;   // the cursor still steers drones when auto-rotate is on
   if (autoSpin) t.angle += 2.2 * STEP;
-  else {
-    const wx = (mouse.x - W / 2) / cam.s + cam.x, wy = (mouse.y - H / 2) / cam.s + cam.y;
-    t.angle = Math.atan2(wy - t.y, wx - t.x);
-    t.aimX = wx; t.aimY = wy;
-  }
+  else t.angle = Math.atan2(wy - t.y, wx - t.x);
   return { mx, my, fire: !leaving && (mouse.down || keys.space || autoFire) };
 }
 
