@@ -129,7 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <p class="ver" id="ver">version 4.0</p>
+    <p class="ver" id="ver">version 4.1</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -284,20 +284,21 @@
 'use strict';
 
 /* ------------------------------------------------------------------ config */
-const ARENA = 6000;
+const ARENA = 9000;
+const AS = ARENA / 6000;   // the layout below was drawn for a 6000 map
 const GRID = 25;
 const STEP = 1 / 60;
-let botTarget = 10, uidCounter = 0;
+let botTarget = 20, uidCounter = 0;
 const BULLET_LIFE = 2.0;
 // Shapes you can shoot. hp is measured against a base bullet (7 damage):
 // square = 2 hits, triangle = 7, pentagon = 19, hexagon = 43. xp is what each is worth.
 // home = how likely it is to spawn near the centre of the map, and within what radius.
 const SHAPES = {
-  sq:   { r: 20, hp: 10,  xp: 1,  dps: 8,  cost: 2,  color: '#fff3a0', target: 330 },
-  tri:  { r: 23, hp: 49,  xp: 3,  dps: 12, cost: 3,  color: '#ff6b6b', target: 70 },
-  pent: { r: 37, hp: 130, xp: 12, dps: 18, cost: 5,  color: '#a97cf2', target: 30, home: { chance: 0.85, radius: 1540 } },
-  hex:  { r: 50, hp: 300, xp: 30, dps: 26, cost: 8,  color: '#6fe3c1', target: 10, home: { chance: 0.95, radius: 630 } },
-  sept: { r: 58, hp: 650, xp: 80, dps: 34, cost: 12, color: '#ffb36b', target: 4,  home: { chance: 0.97, radius: 450 } },
+  sq:   { r: 20, hp: 10,  xp: 1,  dps: 8,  cost: 2,  color: '#fff3a0', target: Math.round(330 * AS * AS) },
+  tri:  { r: 23, hp: 49,  xp: 3,  dps: 12, cost: 3,  color: '#ff6b6b', target: Math.round(70 * AS * AS) },
+  pent: { r: 37, hp: 130, xp: 12, dps: 18, cost: 5,  color: '#a97cf2', target: Math.round(30 * AS * AS), home: { chance: 0.85, radius: 1540 * AS } },
+  hex:  { r: 50, hp: 300, xp: 30, dps: 26, cost: 8,  color: '#6fe3c1', target: Math.round(10 * AS * AS), home: { chance: 0.95, radius: 630 * AS } },
+  sept: { r: 58, hp: 650, xp: 80, dps: 34, cost: 12, color: '#ffb36b', target: Math.round(4 * AS * AS), home: { chance: 0.97, radius: 450 * AS } },
 };
 const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon', sept: 'a septagon' };
 const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25, EVOLVE3_LEVEL = 50, EVOLVE4_LEVEL = 75;
@@ -473,7 +474,7 @@ const CLASSES = {
                   blurb: 'Plough armour shoves things aside, rear boosters',
                   guns: boosters(0.75, 0.3) }),
   // ---- level 75: Bullet (plough front, shotgun rear) and Landmine (big spiked ambusher)
-  bullet:   CL({ name: 'Bullet', speed: 1.3, body: 1.7, hpMul: 1.75, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.5, fireRate: 1.5, decay: 1.6, spread: 0.2,
+  bullet:   CL({ name: 'Bullet', speed: 1.3, body: 1.7, hpMul: 1.15, cr: 1.35, hull: 'plow', rammer: true, boost: true, bodyIn: 0.5, fireRate: 1.5, decay: 1.6, spread: 0.2,
                   blurb: 'Plough front, a weak shotgun out the back that flings you forward',
                   guns: [G({ ang: Math.PI, off: -0.62, w0: 0.26, w1: 0.26, len: 1.2, br: 0.11, dmg: 0.1, kick: 1.9 }), G({ ang: Math.PI, off: 0.62, w0: 0.26, w1: 0.26, len: 1.2, br: 0.11, dmg: 0.1, kick: 1.9 }),
                          G({ ang: Math.PI, off: -0.32, w0: 0.3, w1: 0.3, len: 1.35, br: 0.12, dmg: 0.1, kick: 1.9 }), G({ ang: Math.PI, off: 0.32, w0: 0.3, w1: 0.3, len: 1.35, br: 0.12, dmg: 0.1, kick: 1.9 }),
@@ -547,7 +548,7 @@ Object.assign(CLASSES.triTwin,      { dmg: 0.88 });
 Object.assign(CLASSES.shotgun,      { fireRate: 0.46 });
 Object.assign(CLASSES.spammer,      { dmg: 0.45 });
 Object.assign(CLASSES.doubleSpiker, { hpMul: 1.8, body: 1.8, dmg: 3.0 });
-Object.assign(CLASSES.booster,      { hpMul: 1.75, body: 1.7, speed: 1.3 });
+Object.assign(CLASSES.booster,      { hpMul: 1.45, body: 1.7, speed: 1.3 });
 Object.assign(CLASSES.urchin,       { hpMul: 1.0, body: 0.95 });
 Object.assign(CLASSES.shuriken,     { hpMul: 0.9, body: 0.95 });
 Object.assign(CLASSES.rocket,       { speed: 1.08 });
@@ -578,24 +579,24 @@ const BOT_WEIGHT = { reload: 3, bDmg: 3, bHealth: 2, maxHp: 2, speed: 1.5, bSpee
 
 // Wall blocks, built from the arena size so the layout scales with the map.
 const WALLS = (() => {
-  const C = ARENA / 2, K = 900, L = 300, T = 70;
+  const C = ARENA / 2, K = 900 * AS, L = 300 * AS, T = 70;
   const list = [];
   // central box: a gap in the middle of every side, and the corners overlap so the walls join up
-  const H = 700, g = 140;
+  const H = 700 * AS, g = 140 * AS;
   list.push([C - H, C - H, H - g, T], [C + g, C - H, H - g, T]);            // top
   list.push([C - H, C + H - T, H - g, T], [C + g, C + H - T, H - g, T]);    // bottom
   list.push([C - H, C - H, T, H - g], [C - H, C + g, T, H - g]);            // left
   list.push([C + H - T, C - H, T, H - g], [C + H - T, C + g, T, H - g]);    // right
   // small blocks around the box
-  list.push([C - 1400, C - 70, 224, 140], [C + 1176, C - 70, 224, 140], [C - 70, C - 1400, 140, 224], [C - 70, C + 1176, 140, 224]);
+  { const o1 = 1400 * AS, o2 = 1400 * AS - 224, w1 = 224, h1 = 140; list.push([C - o1, C - 70, w1, h1], [C + o2, C - 70, w1, h1], [C - 70, C - o1, h1, w1], [C - 70, C + o2, h1, w1]); }
   // an L-shaped bunker in every corner
   for (const sx of [0, 1]) for (const sy of [0, 1]) {
     list.push([sx ? ARENA - K - L : K, sy ? ARENA - K - T : K, L, T]);
     list.push([sx ? ARENA - K - T : K, sy ? ARENA - K - L : K, T, L]);
   }
   // long cover walls halfway out on each side
-  list.push([C - 1900 - 35, C - 300, T, 600], [C + 1900 - 35, C - 300, T, 600]);
-  list.push([C - 300, C - 1900 - 35, 600, T], [C - 300, C + 1900 - 35, 600, T]);
+  { const d = 1900 * AS, hl = 300 * AS; list.push([C - d - 35, C - hl, T, 2 * hl], [C + d - 35, C - hl, T, 2 * hl]);
+    list.push([C - hl, C - d - 35, 2 * hl, T], [C - hl, C + d - 35, 2 * hl, T]); }
   return list.map(([x, y, w, h]) => ({ x, y, w, h }));
 })();
 
@@ -910,12 +911,12 @@ function stepTank(t, c, dt) {
     if (t.dmgT < 0.05) { t.stillT = 0; t.stealth = false; }
     const moving = Math.hypot(c.mx, c.my) > 0.1;
     if (moving) {
-      if (t.stealth) { t.dashT = 0.9; t.vx += c.mx * t.maxSpeed * 2.6; t.vy += c.my * t.maxSpeed * 2.6; }
+      if (t.stealth) { t.dashT = 2.4; t.vx += c.mx * t.maxSpeed * 2.6; t.vy += c.my * t.maxSpeed * 2.6; }
       t.stillT = 0; t.stealth = false;
     } else if (Math.hypot(t.vx, t.vy) < 45) { t.stillT = (t.stillT || 0) + dt; if (t.stillT >= 13) t.stealth = true; }
     t.dashT = Math.max(0, (t.dashT || 0) - dt);
   } else if (t.stealth || t.dashT) { t.stealth = false; t.dashT = 0; t.stillT = 0; }
-  const sf = (t.rg && t.rg.t > 0 ? 0.35 : 1) * (t.dashT > 0 ? 2.6 : 1);   // charging a rail shot slows you right down
+  const sf = (t.rg && t.rg.t > 0 ? 0.35 : 1) * (t.dashT > 0 ? 1 + 1.6 * Math.min(1, t.dashT / 1.2) : 1);   // charging a rail shot slows you right down
   t.vx += (c.mx * t.maxSpeed * sf - t.vx) * k;
   t.vy += (c.my * t.maxSpeed * sf - t.vy) * k;
   t.x += t.vx * dt; t.y += t.vy * dt;
@@ -1441,17 +1442,17 @@ function stepDrones(dt) {
         if (!t.alive || t === o || t.stealth) continue;
         const q = Math.hypot(t.x - hx, t.y - hy), atk = o.thr && (o.thr.get(t) || 0) > simT;   // attackers are hunted from further out
         const sc = q * (0.5 + t.hp / t.maxHp) * (atk ? 0.1 : 1);
-        if ((q < 480 || (atk && q < 900)) && sc < bd) { bd = sc; best = t; }
+        if ((q < 340 || (atk && q < 650)) && sc < bd) { bd = sc; best = t; }
       }
       if (!best) {   // bits: each drone keeps its own random one, so they don't swarm a single shape
-        const keep = d.tgt && d.tgt.type && !d.tgt.dead && Math.hypot(d.tgt.x - hx, d.tgt.y - hy) < 420;
+        const keep = d.tgt && d.tgt.type && !d.tgt.dead && Math.hypot(d.tgt.x - hx, d.tgt.y - hy) < 300;
         if (keep) best = d.tgt;
-        else { const near = squares.filter(s => !s.dead && Math.hypot(s.x - hx, s.y - hy) < 380); if (near.length) best = near[(Math.random() * near.length) | 0]; }
+        else { const near = squares.filter(s => !s.dead && Math.hypot(s.x - hx, s.y - hy) < 300); if (near.length) best = near[(Math.random() * near.length) | 0]; }
       }
       d.tgt = best;
     }
     let tx, ty, chase = false;
-    if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - hx, d.tgt.y - hy) < (o.thr && (o.thr.get(d.tgt) || 0) > simT ? 950 : 560)) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
+    if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - hx, d.tgt.y - hy) < (o.thr && (o.thr.get(d.tgt) || 0) > simT ? 650 : 340)) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
     else {
       let n = 0, idx = 0;
       for (const e of drones) if (e.owner === o && !e.dead) { if (e === d) idx = n; n++; }
@@ -1466,7 +1467,7 @@ function stepDrones(dt) {
     } else d.wp = null;
     const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy) || 1;
     const gd = Math.hypot(gx - d.x, gy - d.y) || 1;
-    const sp = chase ? d.spd : d.spd * Math.min(1, gd / 140), kk = 1 - Math.exp(-4 * dt);
+    const sp = chase ? d.spd : d.spd * Math.min(1, gd / 140) * (gd > 450 ? 1.8 : 1), kk = 1 - Math.exp(-4 * dt);
     d.vx += (dx / dist * sp - d.vx) * kk; d.vy += (dy / dist * sp - d.vy) * kk;
     d.x += d.vx * dt; d.y += d.vy * dt;
     for (const e of drones) {   // don't stack on each other
