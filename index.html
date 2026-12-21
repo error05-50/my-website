@@ -129,7 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <p class="ver" id="ver">version 3.5</p>
+    <p class="ver" id="ver">version 3.6</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -439,13 +439,13 @@ const CLASSES = {
   jigsaw:   CL({ name: 'Jigsaw', body: 1.3, speed: 1.1, cr: 1.34, hpMul: 0.9, spikes: 24, spikeW: 0.12, sweep: 0.24, spinRate: 2.6, saw: true, blurb: 'A spinning saw blade that does huge damage' }),
   // ---- flame line
   flame:    CL({ name: 'Flame', minLevel: 25, fireRate: 1, dmg: 1, hpMul: 1.0, speed: 1.0, botFar: 120, botNear: 60, botRange: 250,
-                  flame: { use: 30, regen: 22, life: 0.55, speed: 0.95, grow: 2.4 }, blurb: 'Flames that burn for 4s. Watch your fuel',
+                  flame: { use: 30, regen: 8, life: 0.55, speed: 0.95, grow: 2.4 }, blurb: 'Flames that burn for 4s. Watch your fuel',
                   guns: [G({ w0: 0.75, w1: 1.0, len: 1.7, br: 0.3 })] }),
   doubleFlame: CL({ name: 'Double Flame', fireRate: 1, dmg: 0.8, hpMul: 1.15, speed: 1.0, botFar: 130, botNear: 60, botRange: 270,
-                  flame: { use: 38, regen: 20, life: 0.5, speed: 0.95, grow: 2.4 }, blurb: 'Two flame throwers side by side',
+                  flame: { use: 38, regen: 8, life: 0.5, speed: 0.95, grow: 2.4 }, blurb: 'Two flame throwers side by side',
                   guns: [G({ off: -0.42, w0: 0.6, w1: 0.82, len: 1.7, br: 0.28 }), G({ off: 0.42, w0: 0.6, w1: 0.82, len: 1.7, br: 0.28 })] }),
   pyro:     CL({ name: 'Pyro', fireRate: 1, dmg: 1.3, hpMul: 1.3, speed: 0.95, botFar: 170, botNear: 80, botRange: 360,
-                  flame: { use: 30, regen: 22, life: 0.62, speed: 1.1, grow: 2.8 }, blurb: 'One huge, long flame barrel',
+                  flame: { use: 30, regen: 9, life: 0.62, speed: 1.1, grow: 2.8 }, blurb: 'One huge, long flame barrel',
                   guns: [G({ w0: 0.85, w1: 1.3, len: 2.5, br: 0.4, spots: true })] }),
   // ---- auto-turret line (turrets aim and fire by themselves)
   auto:     CL({ name: 'Auto', blurb: 'Your cannon plus a self-aiming turret on top',
@@ -1300,7 +1300,7 @@ function stepFlameTank(t, c, dt, Cc) {
   if (t.fuel === undefined) { t.fuel = 100; t.fuelLock = false; t.fuelDelay = 0; t.flT = 0; }
   const F = Cc.flame, firing = c.fire && !(t === player && leaving) && !t.fuelLock && t.fuel > 0;
   if (firing) {
-    t.fuel = Math.max(0, t.fuel - F.use * dt); t.fuelDelay = 0.6; t.flT -= dt;
+    t.fuel = Math.max(0, t.fuel - F.use * dt); t.fuelDelay = 2.2; t.flT -= dt;
     const gap = Math.max(0.025, t.reloadTime * 0.1 / Cc.guns.length);
     while (t.flT <= 0) {
       t.flT += gap * Cc.guns.length;
@@ -1314,10 +1314,10 @@ function stepFlameTank(t, c, dt, Cc) {
     }
   } else {
     t.fuelDelay -= dt;
-    if (t.fuelDelay <= 0) t.fuel = Math.min(100, t.fuel + F.regen * dt);
+    if (t.fuelDelay <= 0) t.fuel = Math.min(100, t.fuel + F.regen * (1 + 0.03 * t.st.reload) * dt);
   }
   if (t.fuel <= 0) t.fuelLock = true;
-  if (t.fuelLock && t.fuel >= 35) t.fuelLock = false;
+  if (t.fuelLock && t.fuel >= 45) t.fuelLock = false;
 }
 function ignite(e, owner, dps) {
   if (!e.burn || e.burn.dps < dps) e.burn = { t: 4, dps, src: owner };
@@ -1361,18 +1361,36 @@ function stepFlames(dt) {
 }
 // ---------- self-aiming turrets
 function stepTurrets(t, C, dt) {
-  if (!t.tur || t.tur.length !== C.turrets.length) t.tur = C.turrets.map(() => ({ a: t.angle, rT: rand(0, 0.5) }));
+  if (!t.tur || t.tur.length !== C.turrets.length) t.tur = C.turrets.map(() => ({ a: t.angle, rT: rand(0, 0.5), tg: null, tt: rand(0, 0.2) }));
+  const ca = Math.cos(t.angle), sa = Math.sin(t.angle);
+  const pos = C.turrets.map(tu => [t.x + (ca * tu.x - sa * tu.y) * t.r, t.y + (sa * tu.x + ca * tu.y) * t.r]);
+  // enemy tanks near the body: every turret goes for the closest one
   t.turTT = (t.turTT || 0) - dt;
-  if (t.turTT <= 0) {   // pick a target near the tank: enemy tanks first, then bits
+  if (t.turTT <= 0) {
     t.turTT = 0.2; let best = null, bd = 1e12;
     for (const o of tanks) { if (!o.alive || o === t) continue; const q = (o.x - t.x) ** 2 + (o.y - t.y) ** 2; if (q < 720 * 720 && q < bd) { bd = q; best = o; } }
-    if (!best) for (const s of squares) { if (s.dead) continue; const q = (s.x - t.x) ** 2 + (s.y - t.y) ** 2; if (q < 520 * 520 && q < bd) { bd = q; best = s; } }
-    t.turTgt = best;
+    t.turTank = best;
   }
-  const tg = t.turTgt && !t.turTgt.dead && t.turTgt.alive !== false ? t.turTgt : null;
+  const tank = t.turTank && t.turTank.alive ? t.turTank : null;
   C.turrets.forEach((tu, i) => {
-    const T = t.tur[i], ca = Math.cos(t.angle), sa = Math.sin(t.angle);
-    const px = t.x + (ca * tu.x - sa * tu.y) * t.r, py = t.y + (sa * tu.x + ca * tu.y) * t.r;
+    const T = t.tur[i];
+    T.tt -= dt;
+    if (T.tt <= 0) {   // bits: each turret picks its own, avoiding ones the other turrets already chose
+      T.tt = 0.25; T.tg = null;
+      if (!tank) {
+        const taken = new Set(t.tur.map((u, j) => (j !== i ? u.tg : null)).filter(Boolean));
+        let best = null, bd = 1e12, alt = null, ad = 1e12;
+        for (const sq of squares) {
+          if (sq.dead) continue;
+          const q = (sq.x - pos[i][0]) ** 2 + (sq.y - pos[i][1]) ** 2;
+          if (q > 520 * 520) continue;
+          if (q < ad) { ad = q; alt = sq; }
+          if (!taken.has(sq) && q < bd) { bd = q; best = sq; }
+        }
+        T.tg = best || alt;
+      }
+    }
+    const tg = tank || (T.tg && !T.tg.dead ? T.tg : null), [px, py] = pos[i];
     const want = tg ? Math.atan2(tg.y - py, tg.x - px) : t.angle + (tu.idle || 0);
     let d = want - T.a; d = Math.atan2(Math.sin(d), Math.cos(d));
     T.a += Math.max(-9 * dt, Math.min(9 * dt, d));
