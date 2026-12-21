@@ -129,7 +129,7 @@
 
   <div id="s-main" class="screen on">
     <h1>tank.io</h1>
-    <p class="ver" id="ver">version 2.9</p>
+    <p class="ver" id="ver">version 3.0</p>
     <button id="b-play" class="mbtn b-teal">Play</button>
     <button id="b-index" class="mbtn b-blue">Index</button>
     <button id="b-settings" class="mbtn b-orange">Settings</button>
@@ -300,7 +300,7 @@ const SHAPES = {
   sept: { r: 58, hp: 650, xp: 80, dps: 34, cost: 12, color: '#ffb36b', target: 4,  home: { chance: 0.97, radius: 450 } },
 };
 const SHAPE_NAME = { sq: 'a square', tri: 'a triangle', pent: 'a pentagon', hex: 'a hexagon', sept: 'a septagon' };
-const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25, EVOLVE3_LEVEL = 50;
+const MAX_LEVEL = 200, MAX_STAT = 7, EVOLVE_LEVEL = 15, EVOLVE2_LEVEL = 25, EVOLVE3_LEVEL = 50, EVOLVE4_LEVEL = 75;
 const PIERCE_COST = { sq: 1, tri: 1.75, pent: 7 / 3, hex: 3.5, sept: 7, bullet: 3.5 };   // at 7 pts: 7 sq, 4 tri, 3 pent, 2 hex, 1 sept, 2 bullets
 const CLASH = 0.5;   // how hard colliding bullets hit each other
 
@@ -402,12 +402,41 @@ const CLASSES = {
   rail:     CL({ name: 'Railgun', fireRate: 0.26, dmg: 5.0, speed: 0.85, charge: 0.85, botFar: 520, botNear: 300, botRange: 780,
                   blurb: 'Charges a red beam, then fires a piercing rail shot',
                   guns: [G({ w0: 0.45, w1: 0.45, len: 3.6, br: 0.3 })] }),
-  mammoth:  CL({ name: 'Mammoth', size: 1.12, fireRate: 0.2, dmg: 5.5, bSpeed: 0.5, decay: 0.7, speed: 0.9, hpMul: 1.15, pierce: true, pierceBonus: 3,
+  mammoth:  CL({ name: 'Mammoth', size: 1.12, fireRate: 0.2, dmg: 5.5, bSpeed: 0.5, decay: 0.7, speed: 0.9, hpMul: 1.15, pierce: true, pierceBonus: 6,
                   botFar: 380, botNear: 200, botRange: 620, blurb: 'Huge cannon, huge slow piercing shell',
-                  guns: [G({ w0: 1.7, w1: 1.7, len: 1.95, br: 0.82, kick: 0.35 })] }),
+                  guns: [G({ w0: 1.7, w1: 1.7, len: 1.95, br: 0.82, kick: 1.0 })] }),
   factory:  CL({ name: 'Factory', fireRate: 0.65, dmg: 1, speed: 0.85, hpMul: 1.4, size: 1.3, cr: 1.1, hull: 'square', drones: 5, botFar: 520, botNear: 300, botRange: 720,
                   blurb: 'Launches mini tanks with cannons (max 5) that guard you',
                   guns: [G({ w0: 1.3, w1: 1.3, len: 1.75, br: 0.2 })] }),
+  // ---- fourth evolutions (level 75)
+  grape:    CL({ name: 'Grape Shot', fireRate: 1.1, dmg: 0.3, decay: 1.1, blurb: 'Fifteen guns across the whole front',
+                  guns: Array.from({ length: 15 }, (_, i) => G({ ang: -1.45 + i * 2.9 / 14, w0: 0.2, w1: 0.2, len: 1.6, br: 0.13 })) }),
+  octo:     CL({ name: 'Octo', fireRate: 1.35, dmg: 0.62, rear: true, blurb: 'Eight guns, evenly spaced',
+                  guns: ring(8, a => G({ ang: a, w0: 0.5, w1: 0.5, len: 1.75, br: 0.27 })) }),
+  scattershot: CL({ name: 'Scattershot', fireRate: 0.34, decay: 1.3, spread: 0.2, blurb: 'Eight barrels, tiny pellets to heavy slugs',
+                  // outer (small) barrels are listed first so the big ones sit on top
+                  guns: [[-0.93, 0.1], [0.93, 0.1], [-0.76, 0.14], [0.76, 0.14], [-0.5, 0.19], [0.5, 0.19], [-0.17, 0.27], [0.17, 0.27]].map(([o, b]) =>
+                    G({ off: o, w0: 0.18 + b * 0.9, w1: 0.18 + b * 0.9, len: 1.55 + b * 1.4, br: b, dmg: 0.2 + b * 1.1 })) }),
+  minigun:  CL({ name: 'Minigun', fireRate: 3.4, dmg: 0.26, bSpeed: 1.15, spread: 0, blurb: 'A steady, dead-straight stream of tiny bullets',
+                  guns: [G({ w0: 0.55, w1: 0.8, len: 2.4, br: 0.14, kick: 0.5 })] }),
+  railDouble: CL({ name: 'Double Railgun', fireRate: 0.5, dmg: 5.2, speed: 0.85, charge: 0.8, botFar: 520, botNear: 300, botRange: 780,
+                  blurb: 'Twin rail barrels that charge and fire in turn',
+                  guns: [G({ off: -0.42, w0: 0.4, w1: 0.4, len: 3.5, br: 0.3 }), G({ off: 0.42, w0: 0.4, w1: 0.4, len: 3.5, br: 0.3 })] }),
+  monster:  CL({ name: 'Monster', size: 1.4, fireRate: 0.18, dmg: 9, bSpeed: 0.45, decay: 0.7, speed: 0.8, hpMul: 1.4, pierce: true, pierceBonus: 9,
+                  botFar: 400, botNear: 220, botRange: 640, blurb: 'An even bigger Mammoth, with a vicious kick',
+                  guns: [G({ w0: 1.82, w1: 1.82, len: 2.0, br: 1.0, kick: 1.3 })] }),
+  quadSpiker: CL({ name: 'Quad Spiker', fireRate: 1.0, dmg: 2.6, hull: 'square', hpMul: 1.9, body: 1.9, speed: 1.0, rear: true, trapCap: 26,
+                  botFar: 230, botNear: 120, botRange: 330, blurb: 'Drops spikes in all four directions',
+                  guns: ring(4, a => G({ ang: a, w0: 0.6, w1: 1.0, len: 1.55, br: 0.4, trap: true })) }),
+  industrialist: CL({ name: 'Industrialist', fireRate: 0.7, dmg: 1, speed: 0.8, hpMul: 1.3, size: 1.45, cr: 1.1, hull: 'square', drones: 8, groups: [[0], [1]],
+                  botFar: 520, botNear: 300, botRange: 720, blurb: 'Two drone cannons, up to 8 mini tanks',
+                  guns: [G({ off: -0.5, w0: 1.0, w1: 1.0, len: 1.75, br: 0.2 }), G({ off: 0.5, w0: 1.0, w1: 1.0, len: 1.75, br: 0.2 })] }),
+  firework: CL({ name: 'Firework', fireRate: 0.8, dmg: 0.9, speed: 1.05, burst: { every: 20, n: 22 }, blurb: 'Rocket trails and huge recoil. Every 20th shot bursts out everywhere',
+                  guns: [G({ w0: 0.62, w1: 0.62, len: 2.1, br: 0.3, kick: 3, trail: true }), G({ ang: Math.PI, w0: 0.95, w1: 1.15, len: 1.15, br: 0.3, burst: true })] }),
+  shark:    CL({ name: 'Shark', size: 1.1, speed: 1.3, body: 1.6, hpMul: 1.3, cr: 1.5, hull: 'shark', rammer: true, boost: true, bodyIn: 0.45,
+                  blurb: 'Fast armoured jaws and tail thrusters: bites hard',
+                  guns: boosters(0.75, 0.3) }),
+  jigsaw:   CL({ name: 'Jigsaw', body: 1.3, speed: 1.1, cr: 1.34, hpMul: 0.9, spikes: 24, spikeW: 0.12, sweep: 0.24, spinRate: 2.6, saw: true, blurb: 'A spinning saw blade that does huge damage' }),
   drone:    CL({ name: 'Drone', guns: [G({ w0: 0.6, w1: 0.6, len: 2.0 })] }),
   caltrops: CL({ name: 'Caltrop', fireRate: 1.0, dmg: 3.6, hull: 'square', hpMul: 1.5, body: 1.5, speed: 1.05, botFar: 230, botNear: 120, botRange: 330,
                   blurb: 'Drops caltrops front and back: more damage than spikes',
@@ -466,6 +495,18 @@ const EVO4 = {
   buzzsaw:  ['urchin', 'shuriken'],
   hybrid:   ['booster', 'factory'],
 };
+const EVO5 = {
+  penta: ['grape'], quad: ['octo'], triTwin: ['octo'], shotgun: ['scattershot'], spammer: ['minigun'], rail: ['railDouble'], mammoth: ['monster'],
+  doubleSpiker: ['quadSpiker'], caltrops: ['quadSpiker'], factory: ['industrialist'], rocket: ['firework'], booster: ['shark'], urchin: ['shark'], shuriken: ['jigsaw'],
+};
+Object.assign(CLASSES.grape,       { statMul: { reload: 0.8 } });
+Object.assign(CLASSES.octo,        { statMul: { reload: 0.85 } });
+Object.assign(CLASSES.scattershot, { statMul: { reload: 0.8 } });
+Object.assign(CLASSES.minigun,     { statMul: { reload: 0.8 } });
+Object.assign(CLASSES.railDouble,  { statMul: { reload: 0.25, bSpeed: 0.3, bDmg: 1.5 } });
+Object.assign(CLASSES.monster,     { statMul: { bSpeed: 0.3, reload: 0.8 } });
+Object.assign(CLASSES.quadSpiker,  { statMul: { reload: 0.7, bSpeed: 0 } });
+Object.assign(CLASSES.industrialist, { statMul: { reload: 0.6, bDmg: 0.4 } });
 // Level-50 balance tuning (duel tests at equal level and stats).
 Object.assign(CLASSES.penta,        { groups: null, dmg: 0.55, fireRate: 1.0, statMul: { reload: 0.8 } });
 Object.assign(CLASSES.quad,         { dmg: 0.88, fireRate: 1.3 });
@@ -489,6 +530,7 @@ function nextEvolutions(t) {
   if (t.cls === 'basic') return { list: EVOLUTIONS, req: EVOLVE_LEVEL };
   if (EVO3[t.cls]) return { list: EVO3[t.cls], req: EVOLVE2_LEVEL };
   if (EVO4[t.cls]) return { list: EVO4[t.cls], req: EVOLVE3_LEVEL };
+  if (EVO5[t.cls]) return { list: EVO5[t.cls], req: EVOLVE4_LEVEL };
   return { list: [], req: 0 };
 }
 function evolveOptions(t) {
@@ -639,7 +681,7 @@ function recalc(t) {
   t.armorX = 1; t.spinMul = 1;
   if (C.drones) {   // drones: stats help a little; Bullet Speed = lifetime, Movement Speed = drone speed
     t.droneDps = 20 * (1 + 0.08 * eff('bDmg'));
-    t.droneHp = 17.5 * (1 + 4 * s.bHealth / MAX_STAT);   // half a level-1 tank, 5x at max
+    t.droneHp = 17.5 * (1 + 1.2 * s.bHealth / MAX_STAT);   // half a level-1 tank, a bit over double at max
     t.droneSpd = 300 * (1 + 0.06 * s.speed);
     t.droneLife = 15 + 10 * s.bSpeed / MAX_STAT;
   }
@@ -699,7 +741,7 @@ function spawnBot(opts = {}) {
   tanks.push(t);
   return t;
 }
-const EVEN_SPACED = new Set(['triStar', 'twinPair', 'quad', 'triTwin']);   // tanks whose guns surround them evenly
+const EVEN_SPACED = new Set(['triStar', 'twinPair', 'quad', 'triTwin', 'octo', 'quadSpiker', 'grape']);   // tanks whose guns surround them evenly
 
 function addXp(t, amount) {
   t.totalXp += amount;
@@ -760,6 +802,7 @@ function shoot(t) {
   const list = groups[t.altIdx++ % groups.length];
   for (const i of list) {
     const g = C.guns[i], a = t.angle + g.ang;
+    if (g.burst) continue;   // the firework's rear barrel only fires the burst
     const c = Math.cos(a), sn = Math.sin(a), len = t.r * (g.start + g.len), lat = t.r * g.off;
     const px = t.x + c * len - sn * lat, py = t.y + sn * len + c * lat;
     const sp = g.spread !== undefined ? g.spread : t.spread;
@@ -768,7 +811,7 @@ function shoot(t) {
       traps.push({ x: px, y: py, vx: Math.cos(sa) * t.bulletSpeed * 0.6, vy: Math.sin(sa) * t.bulletSpeed * 0.6,
         r: t.r * 0.42, hp, maxHp: hp, dmg: t.bulletDmg * g.dmg, owner: t, color: t.color, life: 14 + 2 * t.st.bSpeed, rot: rand(0, 6.28), hitT: 0, dead: false, shape: g.shape || null });
       let n = 0;   // keep at most 14 per tank, oldest go first
-      for (let k = traps.length - 1; k >= 0; k--) if (traps[k].owner === t && !traps[k].dead && ++n > 14) traps[k].dead = true;
+      for (let k = traps.length - 1; k >= 0; k--) if (traps[k].owner === t && !traps[k].dead && ++n > (C.trapCap || 14)) traps[k].dead = true;
     } else if (C.drones) {
       drones.push({ x: px, y: py, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: t.r * 0.3, hp: t.droneHp, maxHp: t.droneHp, dps: t.droneDps,
         spd: t.droneSpd, life: t.droneLife, owner: t, color: t.color, angle: a, hitT: 0, dead: false, tgt: null, tt: 0, ph: rand(0, 6.28) });
@@ -780,13 +823,26 @@ function shoot(t) {
           vx: Math.cos(sa) * t.bulletSpeed, vy: Math.sin(sa) * t.bulletSpeed,
           r: t.r * g.br, dmg: t.bulletDmg * g.dmg, hp: t.bulletHp,
           owner: t, color: t.color, life: t.bulletLife, dead: false,
-          pierce: C.pierce, pb: t.st.bHealth + (C.pierceBonus || 0), hit: C.pierce ? new Set() : null,
+          pierce: C.pierce, pb: t.st.bHealth + (C.pierceBonus || 0), hit: C.pierce ? new Set() : null, trail: !!g.trail,
         });
       }
     }
     t.recoils[i] = 1;
     const kick = 55 * (g.br / 0.42) * g.kick;
     t.vx -= c * kick; t.vy -= sn * kick;
+  }
+  if (C.burst) {   // every Nth shot the back barrel fires the firework: bullets out in every direction
+    t.shotN = (t.shotN || 0) + 1;
+    if (t.shotN % C.burst.every === 0) {
+      const n = C.burst.n, off = rand(0, 6.28), bi = C.guns.findIndex(g => g.burst);
+      for (let k = 0; k < n; k++) {
+        const sa = off + k * 2 * Math.PI / n;
+        bullets.push({ x: t.x + Math.cos(sa) * t.r * 1.1, y: t.y + Math.sin(sa) * t.r * 1.1, vx: Math.cos(sa) * t.bulletSpeed * 0.85, vy: Math.sin(sa) * t.bulletSpeed * 0.85,
+          r: t.r * 0.2, dmg: t.bulletDmg * 0.5, hp: t.bulletHp, owner: t, color: t.color, life: t.bulletLife * 0.8, dead: false, pierce: false, pb: 0, hit: null, trail: false });
+      }
+      if (bi >= 0) t.recoils[bi] = 1;
+      fx.push({ k: 'ring', x: t.x, y: t.y, r: t.r * 1.1, color: t.color, t: 0, dur: 0.35 });
+    }
   }
 }
 
@@ -801,10 +857,13 @@ function beamLen(x, y, a, maxL) {
   return maxL;
 }
 const railRange = t => 1600 + 200 * t.st.bSpeed;
-function railMuzzle(t) { const g = CLASSES[t.cls].guns[0]; return [t.x + Math.cos(t.angle) * t.r * g.len, t.y + Math.sin(t.angle) * t.r * g.len]; }
+function railMuzzle(t, gi = 0) {
+  const g = CLASSES[t.cls].guns[gi] || CLASSES[t.cls].guns[0], c = Math.cos(t.angle), sn = Math.sin(t.angle);
+  return [t.x + c * t.r * g.len - sn * t.r * g.off, t.y + sn * t.r * g.len + c * t.r * g.off];
+}
 function railFire(t) {
-  const C = CLASSES[t.cls], g = C.guns[0], a = t.angle, c = Math.cos(a), sn = Math.sin(a);
-  const [mx, my] = railMuzzle(t), L = beamLen(mx, my, a, railRange(t)), dmg = t.bulletDmg * g.dmg;
+  const C = CLASSES[t.cls], gi = (t.rg && t.rg.gi) || 0, g = C.guns[gi], a = t.angle, c = Math.cos(a), sn = Math.sin(a);
+  const [mx, my] = railMuzzle(t, gi), L = beamLen(mx, my, a, railRange(t)), dmg = t.bulletDmg * g.dmg;
   const hit = (x, y, R) => { const dx = x - mx, dy = y - my, al = dx * c + dy * sn; return al > -R && al < L + R && Math.abs(-dx * sn + dy * c) < R + RAIL_W; };
   for (const s of squares) if (!s.dead && hit(s.x, s.y, s.r)) { s.hp -= dmg; s.hitT = 0.12; if (s.hp <= 0) killSquare(s, t); }
   for (const o of tanks) if (o.alive && o !== t && hit(o.x, o.y, o.r)) { o.vx += c * 160; o.vy += sn * 160; hurtTank(o, dmg * CLASSES[o.cls].armor * o.armorX, t, null); }
@@ -812,7 +871,7 @@ function railFire(t) {
   for (const d of drones) if (!d.dead && d.owner !== t && hit(d.x, d.y, d.r)) { d.hp -= dmg; d.hitT = 0.1; noteAttack(d.owner, t); if (d.hp <= 0) d.dead = true; }
   for (const b of bullets) if (!b.dead && b.owner !== t && hit(b.x, b.y, b.r)) killBullet(b);
   fx.push({ k: 'beam', x1: mx, y1: my, x2: mx + c * L, y2: my + sn * L, t: 0, dur: 0.2, w: t.r * 0.45 });
-  t.vx -= c * 150; t.vy -= sn * 150; t.recoils[0] = 1;
+  t.vx -= c * 150; t.vy -= sn * 150; t.recoils[gi] = 1;
 }
 
 function stepTank(t, c, dt) {
@@ -831,7 +890,7 @@ function stepTank(t, c, dt) {
     if (t.rg && t.rg.t > 0) {
       if (t === player && leaving) t.rg.t = 0;
       else { t.rg.t -= dt; if (t.rg.t <= 0) { t.rg.t = 0; railFire(t); t.reloadT = t.reloadTime * (t.ai ? 1.4 : 1); } }
-    } else if (c.fire && t.reloadT <= 0) t.rg = { t: Cc.charge, n: Cc.charge };
+    } else if (c.fire && t.reloadT <= 0) { t.rgAlt = ((t.rgAlt || 0) + 1) % Cc.guns.length; t.rg = { t: Cc.charge, n: Cc.charge, gi: t.rgAlt }; }
   } else if (c.fire && t.reloadT <= 0 && !(Cc.drones && drones.reduce((n, d) => n + (d.owner === t && !d.dead), 0) >= Cc.drones)) {
     shoot(t); t.reloadT = t.reloadTime * (t.ai ? 1.4 : 1);
   }
@@ -1167,6 +1226,49 @@ function spawnShape(type) {
 }
 
 /* --------------------------------------------------------------------- tick */
+// --- little path finder so drones can get round walls (100px grid, breadth-first)
+const PG = 100, PN = Math.ceil(ARENA / PG);
+let pathBlocked = null;
+function clearLine(x1, y1, x2, y2, m) {
+  const dx = x2 - x1, dy = y2 - y1, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 20));
+  for (let i = 0; i <= n; i++) {
+    const x = x1 + dx * i / n, y = y1 + dy * i / n;
+    for (const w of WALLS) if (hitRect(x, y, m, w)) return false;
+  }
+  return true;
+}
+function findPath(x, y, tx, ty, r) {
+  if (!pathBlocked) {
+    pathBlocked = new Uint8Array(PN * PN);
+    for (let j = 0; j < PN; j++) for (let i = 0; i < PN; i++) {
+      const cx = (i + 0.5) * PG, cy = (j + 0.5) * PG;
+      for (const w of WALLS) if (hitRect(cx, cy, PG * 0.5 + 16, w)) { pathBlocked[j * PN + i] = 1; break; }
+    }
+  }
+  const ci = v => Math.max(0, Math.min(PN - 1, Math.floor(v / PG)));
+  const si = ci(x), sj = ci(y), gi = ci(tx), gj = ci(ty), start = sj * PN + si;
+  const par = new Int32Array(PN * PN).fill(-2), q = [start]; par[start] = -1;
+  let best = start, bestD = 1e12;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], ci0 = c % PN, cj0 = (c / PN) | 0;
+    const dd = (ci0 - gi) ** 2 + (cj0 - gj) ** 2;
+    if (dd < bestD) { bestD = dd; best = c; if (dd === 0) break; }
+    for (let k = 0; k < 8; k++) {
+      const ni = ci0 + [1, -1, 0, 0, 1, 1, -1, -1][k], nj = cj0 + [0, 0, 1, -1, 1, -1, 1, -1][k];
+      if (ni < 0 || nj < 0 || ni >= PN || nj >= PN) continue;
+      const n = nj * PN + ni;
+      if (par[n] !== -2 || pathBlocked[n]) continue;
+      if (k >= 4 && (pathBlocked[cj0 * PN + ni] || pathBlocked[nj * PN + ci0])) continue;   // no cutting corners
+      par[n] = c; q.push(n);
+    }
+  }
+  const path = [];
+  for (let c = best; c !== -1 && c !== start; c = par[c]) path.push([(c % PN + 0.5) * PG, (((c / PN) | 0) + 0.5) * PG]);
+  path.reverse();
+  for (let i = path.length - 1; i >= 0; i--) if (clearLine(x, y, path[i][0], path[i][1], r + 8)) return path[i];   // farthest node we can see
+  return path.length ? path[0] : null;
+}
+
 function stepDrones(dt) {
   for (const d of drones) {
     if (d.dead) continue;
@@ -1184,18 +1286,30 @@ function stepDrones(dt) {
         const sc = q * (0.5 + t.hp / t.maxHp) * (atk ? 0.1 : 1);
         if ((q < 480 || (atk && q < 900)) && sc < bd) { bd = sc; best = t; }
       }
-      if (!best) for (const s of squares) { if (s.dead) continue; const q = Math.hypot(s.x - o.x, s.y - o.y); const sc = q * (0.5 + s.hp / s.maxHp); if (q < 380 && sc < bd) { bd = sc; best = s; } }
+      if (!best) {   // bits: each drone keeps its own random one, so they don't swarm a single shape
+        const keep = d.tgt && d.tgt.type && !d.tgt.dead && Math.hypot(d.tgt.x - o.x, d.tgt.y - o.y) < 420;
+        if (keep) best = d.tgt;
+        else { const near = squares.filter(s => !s.dead && Math.hypot(s.x - o.x, s.y - o.y) < 380); if (near.length) best = near[(Math.random() * near.length) | 0]; }
+      }
       d.tgt = best;
     }
     let tx, ty, chase = false;
     if (d.tgt && !d.tgt.dead && d.tgt.alive !== false && Math.hypot(d.tgt.x - o.x, d.tgt.y - o.y) < (o.thr && (o.thr.get(d.tgt) || 0) > simT ? 950 : 560)) { tx = d.tgt.x; ty = d.tgt.y; chase = true; }
     else {
-      d.ph += dt * 1.2;
-      const dx = ax - o.x, dy = ay - o.y, L = Math.hypot(dx, dy) || 1, m = Math.min(L, 110);
-      tx = o.x + dx / L * m + Math.cos(d.ph) * (o.r + 55); ty = o.y + dy / L * m + Math.sin(d.ph) * (o.r + 55);
+      let n = 0, idx = 0;
+      for (const e of drones) if (e.owner === o && !e.dead) { if (e === d) idx = n; n++; }
+      const ang = simT * 0.9 + idx * Math.PI * 2 / n, R = 2 * (o.r + 55);   // circles the middle of the tank, not its cannon
+      tx = o.x + Math.cos(ang) * R; ty = o.y + Math.sin(ang) * R;
     }
+    const gx = tx, gy = ty;   // the real destination (the path may steer round a wall first)
+    if (!clearLine(d.x, d.y, tx, ty, d.r + 10)) {
+      d.wpT = (d.wpT || 0) - dt;
+      if (!d.wp || d.wpT <= 0) { d.wp = findPath(d.x, d.y, tx, ty, d.r); d.wpT = 0.3; }
+      if (d.wp) { tx = d.wp[0]; ty = d.wp[1]; }
+    } else d.wp = null;
     const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy) || 1;
-    const sp = chase ? d.spd : d.spd * Math.min(1, dist / 140), kk = 1 - Math.exp(-4 * dt);
+    const gd = Math.hypot(gx - d.x, gy - d.y) || 1;
+    const sp = chase ? d.spd : d.spd * Math.min(1, gd / 140), kk = 1 - Math.exp(-4 * dt);
     d.vx += (dx / dist * sp - d.vx) * kk; d.vy += (dy / dist * sp - d.vy) * kk;
     d.x += d.vx * dt; d.y += d.vy * dt;
     for (const e of drones) {   // don't stack on each other
@@ -1205,11 +1319,11 @@ function stepDrones(dt) {
     }
     for (const w of WALLS) pushOut(d, d.r, w);
     bound(d, d.r);
-    d.angle = chase ? Math.atan2(dy, dx) : (Math.hypot(d.vx, d.vy) > 20 ? Math.atan2(d.vy, d.vx) : d.angle);
+    d.angle = chase ? Math.atan2(gy - d.y, gx - d.x) : (Math.hypot(d.vx, d.vy) > 20 ? Math.atan2(d.vy, d.vx) : d.angle);
     d.rc = Math.max(0, (d.rc || 0) - dt * 7);
     d.reloadT = (d.reloadT || 0) - dt;
-    if (chase && dist < 420 && d.reloadT <= 0 && !lineBlocked(d.x, d.y, tx, ty)) {   // mini basic tank: fires small bullets
-      const lead = dist / 520, ta = Math.atan2(ty + (d.tgt.vy || 0) * lead * 0.5 - d.y, tx + (d.tgt.vx || 0) * lead * 0.5 - d.x);
+    if (chase && gd < 420 && d.reloadT <= 0 && !lineBlocked(d.x, d.y, gx, gy)) {   // mini basic tank: fires small bullets
+      const lead = gd / 520, ta = Math.atan2(gy + (d.tgt.vy || 0) * lead * 0.5 - d.y, gx + (d.tgt.vx || 0) * lead * 0.5 - d.x);
       d.angle = ta; d.reloadT = 0.55; d.rc = 1;
       bullets.push({ x: d.x + Math.cos(ta) * d.r * 2.0, y: d.y + Math.sin(ta) * d.r * 2.0, vx: Math.cos(ta) * 560, vy: Math.sin(ta) * 560,
         r: d.r * 0.42, dmg: d.dps * 0.35, hp: 2, owner: o, color: o.color, life: 1.1, dead: false, pierce: false, pb: 0, hit: null });
@@ -1411,7 +1525,7 @@ function tick(dt) {
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.01, ov = rr - d, nx = dx / d, ny = dy / d;
-      const sh = CLASSES[t.cls].hull === 'plow' ? 0.92 : (s.type === 'pent' ? 0.35 : 0.65);
+      const sh = (CLASSES[t.cls].hull === 'plow' || CLASSES[t.cls].hull === 'shark') ? 0.92 : (s.type === 'pent' ? 0.35 : 0.65);
       s.x += nx * ov * sh; s.y += ny * ov * sh;
       t.x -= nx * ov * (1 - sh); t.y -= ny * ov * (1 - sh);
       s.vx += nx * ov * 6 * sh; s.vy += ny * ov * 6 * sh;
@@ -1572,11 +1686,18 @@ function drawTank(o, alpha, sc) {
   });
 
   if (C.charge) {
-    const pr = o.rgp || 0, g = C.guns[0];
-    ctx.beginPath(); ctx.arc(r * g.len - r * 0.12, 0, r * (0.14 + 0.2 * pr), 0, Math.PI * 2);
-    ctx.fillStyle = pr > 0 ? `rgba(255,${(120 + 100 * pr) | 0},${(130 + 90 * pr) | 0},${0.7 + 0.3 * pr})` : '#ff4b5e'; ctx.fill();
+    C.guns.forEach((g, i) => {
+      const pr = o.rgi === i ? (o.rgp || 0) : 0;
+      ctx.beginPath(); ctx.arc(r * g.len - r * 0.12, g.off * r, r * (0.14 + 0.2 * pr), 0, Math.PI * 2);
+      ctx.fillStyle = pr > 0 ? `rgba(255,${(120 + 100 * pr) | 0},${(130 + 90 * pr) | 0},${0.7 + 0.3 * pr})` : '#ff4b5e'; ctx.fill();
+    });
   }
-  if (C.hull === 'plow') {
+  if (C.hull === 'shark') {   // tail and side fins sit under the body
+    ctx.fillStyle = f; ctx.strokeStyle = s;
+    ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(-r * 1.95, -r * 0.7); ctx.lineTo(-r * 1.55, 0); ctx.lineTo(-r * 1.95, r * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(r * 0.2, sd * r * 0.8); ctx.lineTo(-r * 0.9, sd * r * 1.75); ctx.lineTo(-r * 0.55, sd * r * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  }
+  if (C.hull === 'plow' || C.hull === 'shark') {
     const lw = ctx.lineWidth, pw = r * 0.62;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1584,6 +1705,14 @@ function drawTank(o, alpha, sc) {
     ctx.strokeStyle = bs; ctx.lineWidth = pw; ctx.stroke();
     ctx.strokeStyle = bf; ctx.lineWidth = Math.max(1, pw - 2 * lw); ctx.stroke();
     ctx.lineCap = 'butt'; ctx.lineWidth = lw;
+    if (C.hull === 'shark') {   // a row of teeth along each jaw
+      ctx.fillStyle = '#f2f4f6'; ctx.strokeStyle = bs; ctx.lineWidth = Math.max(1, lw * 0.6); ctx.lineJoin = 'round';
+      for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) {
+        const t0 = 0.08 + k * 0.19, x0 = r * (1.4 - 1.15 * t0), y0 = sd * r * (0.08 + 1.04 * t0), x1 = r * (1.4 - 1.15 * (t0 + 0.13)), y1 = sd * r * (0.08 + 1.04 * (t0 + 0.13));
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo((x0 + x1) / 2 - r * 0.16, (y0 + y1) / 2 - sd * r * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.lineWidth = lw;
+    }
   }
 
   // hull
@@ -1591,6 +1720,15 @@ function drawTank(o, alpha, sc) {
   if (C.hull === 'square') polyPath(4, r * 1.32, -Math.PI / 4, r * 0.2);
   else { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); }
   ctx.fill(); ctx.stroke();
+  if (C.hull === 'shark') {   // dorsal ridge
+    ctx.lineCap = 'round'; ctx.strokeStyle = s; ctx.lineWidth = r * 0.16;
+    ctx.beginPath(); ctx.moveTo(r * 0.5, 0); ctx.lineTo(-r * 0.55, 0); ctx.stroke(); ctx.lineCap = 'butt';
+  }
+  if (C.saw) {   // the blade's inner ring and arbor hole
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = r * 0.09;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -1681,13 +1819,19 @@ function drawWorld() {
   // bullets (fade and swell as they expire)
   for (const b of bullets) {
     const a = Math.min(1, b.life / 0.3);
+    if (b.trail) {   // rocket trail: a tapered streak behind the bullet
+      const sp = Math.hypot(b.vx, b.vy) || 1, ux = -b.vx / sp, uy = -b.vy / sp, L = b.r * 9, [tf] = pal(b.color, 0);
+      ctx.save(); ctx.globalAlpha = a * 0.5; ctx.fillStyle = tf;
+      ctx.beginPath(); ctx.moveTo(b.x - uy * b.r, b.y + ux * b.r); ctx.lineTo(b.x + ux * L, b.y + uy * L); ctx.lineTo(b.x + uy * b.r, b.y - ux * b.r); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
     drawBullet(b.x, b.y, b.r, b.color, a, 1 + (1 - a) * 0.35);
   }
 
   // rail beams: the aiming line while charging, then the flash
   for (const t of tanks) {
     if (!t.alive || !CLASSES[t.cls].charge || !t.rg || t.rg.t <= 0) continue;
-    const pr = 1 - t.rg.t / t.rg.n, [mx, my] = railMuzzle(t), L = beamLen(mx, my, t.angle, railRange(t));
+    const pr = 1 - t.rg.t / t.rg.n, [mx, my] = railMuzzle(t, t.rg.gi), L = beamLen(mx, my, t.angle, railRange(t));
     ctx.save(); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(t.angle) * L, my + Math.sin(t.angle) * L);
     ctx.globalAlpha = 0.18 + 0.3 * pr; ctx.strokeStyle = '#ff2d4a'; ctx.lineWidth = 4 + 9 * pr; ctx.stroke();
@@ -1705,7 +1849,7 @@ function drawWorld() {
   }
 
   // tanks
-  for (const t of tanks) if (t.alive) { t.rgp = t.rg && t.rg.t > 0 ? 1 - t.rg.t / t.rg.n : 0; drawTank(t, 1, 1); }
+  for (const t of tanks) if (t.alive) { t.rgp = t.rg && t.rg.t > 0 ? 1 - t.rg.t / t.rg.n : 0; t.rgi = t.rg ? t.rg.gi : 0; drawTank(t, 1, 1); }
   for (const d of drones) if (d.hp < d.maxHp) bar(d.x - d.r, d.y + d.r + 8, d.r * 2, 5, Math.max(0, d.hp / d.maxHp), HEAL_COLOR, 1.2);
   for (const d of drones) drawTank({ x: d.x, y: d.y, r: d.r, angle: d.angle, color: d.color, cls: 'drone', hitT: d.hitT, recoils: [d.rc || 0] }, Math.min(1, d.life / 0.5), 1);
   for (const t of tanks) {
@@ -1722,6 +1866,11 @@ function drawWorld() {
   for (const f of fx) {
     const p = f.t / f.dur, a = 1 - p;
     if (f.k === 'beam') continue;
+    if (f.k === 'ring') {   // firework flash
+      const [rf] = pal(f.color, 0);
+      ctx.save(); ctx.globalAlpha = a * 0.6; ctx.strokeStyle = rf; ctx.lineWidth = f.r * 0.35 * a;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1.2 + p * 3.5), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); continue;
+    }
     if (f.k === 'bullet') drawBullet(f.x, f.y, f.r, f.color, a, 1 + p * 0.7);
     else if (f.k === 'square') drawShape({ type: f.type, color: f.color, x: f.x, y: f.y, rot: f.rot, hitT: 0 }, a, 1 + p * 0.5);
     else drawTank({ x: f.x, y: f.y, r: f.r, angle: f.angle, color: f.color, cls: f.cls, spin: f.spin, hitT: 0 }, a, 1 + p * 0.6);
@@ -2016,7 +2165,7 @@ function playGo() {
 function classFrom(key) {
   const f = [];
   if (EVOLUTIONS.includes(key)) f.push('Tank');
-  for (const tbl of [EVO3, EVO4]) for (const [par, list] of Object.entries(tbl)) if (list.includes(key)) f.push(CLASSES[par].name);
+  for (const tbl of [EVO3, EVO4, EVO5]) for (const [par, list] of Object.entries(tbl)) if (list.includes(key)) f.push(CLASSES[par].name);
   return [...new Set(f)];
 }
 function chipsFor(C) {
@@ -2028,7 +2177,8 @@ function chipsFor(C) {
   if (C.drones) o.push(['Drones (max ' + C.drones + ')', 'up']);
   if (C.guns.some(g => g.trap)) o.push(['Drops spikes', 'up']);
   if (!C.guns.length) o.push(['No gun', 'down']);
-  if (C.hull === 'plow') o.push(['Rear boosters', 'up']);
+  if (C.hull === 'plow' || C.hull === 'shark') o.push(['Rear boosters', 'up']);
+  if (C.burst) o.push(['Firework burst every ' + C.burst.every + ' shots', 'up']);
   return o.map(([t, c]) => `<span class="chip ${c}">${t}</span>`).join('');
 }
 function renderIcon(cv, cls) {
@@ -2044,6 +2194,7 @@ function buildIndex() {
     { name: 'First evolutions', req: EVOLVE_LEVEL, keys: EVOLUTIONS, color: '#2ec4b6' },
     { name: 'Second evolutions', req: EVOLVE2_LEVEL, keys: [...new Set(Object.values(EVO3).flat())], color: '#ff9a3c' },
     { name: 'Third evolutions', req: EVOLVE3_LEVEL, keys: [...new Set(Object.values(EVO4).flat())], color: '#a76bf0' },
+    { name: 'Fourth evolutions', req: EVOLVE4_LEVEL, keys: [...new Set(Object.values(EVO5).flat())], color: '#ef5d8a' },
   ];
   $('idx-body').innerHTML = tiers.map(t => `<div class="tier"><h4>${t.name} <span class="pill" style="background:${t.color}">Level ${t.req}</span></h4><div class="grid">` +
     t.keys.map(k => { const C = CLASSES[k], fr = classFrom(k);
@@ -2156,12 +2307,13 @@ const myRole = () => roleOf(user);
 function canAdmin() { return !!myRole(); }
 const isHigh = () => myRole() === 'owner' || myRole() === 'admin';   // testers can't ban or change roles
 const esc = str => String(str).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const allClassKeys = () => ['basic', ...EVOLUTIONS, ...new Set(Object.values(EVO3).flat()), ...new Set(Object.values(EVO4).flat())];
+const allClassKeys = () => ['basic', ...EVOLUTIONS, ...new Set(Object.values(EVO3).flat()), ...new Set(Object.values(EVO4).flat()), ...new Set(Object.values(EVO5).flat())];
 function classTier(k) {
   if (k === 'basic') return 1;
   if (EVOLUTIONS.includes(k)) return EVOLVE_LEVEL;
   if (Object.values(EVO3).some(l => l.includes(k))) return EVOLVE2_LEVEL;
-  return EVOLVE3_LEVEL;
+  if (Object.values(EVO4).some(l => l.includes(k))) return EVOLVE3_LEVEL;
+  return EVOLVE4_LEVEL;
 }
 function buildAdmin() {
   $('ad-role').textContent = myRole() || '';
